@@ -216,11 +216,8 @@ export function createDayNightController(
     starsLayer.alpha = palette.starOpacity;
     starsLayer.visible = palette.starOpacity > 0.02;
 
-    // Fade clouds smoothly out before night so night sky stays clean and starry
-    const effectiveCloudAlpha =
-      palette.cloudOpacity > 0.25 ? palette.cloudOpacity : 0;
-    cloudsLayer.alpha = effectiveCloudAlpha;
-    cloudsLayer.visible = effectiveCloudAlpha > 0.02;
+    cloudsLayer.alpha = palette.cloudOpacity;
+    cloudsLayer.visible = palette.cloudOpacity > 0.02;
     for (const c of clouds) {
       c.body.tint = palette.cloudTint;
     }

@@ -129,7 +129,7 @@ const STATE_PALETTES: Record<LocalEnvironmentalState, DayNightPalette> = {
     sunOpacity: 0.0,
     moonOpacity: 0.75,
     starOpacity: 0.65,
-    cloudOpacity: 0.35,
+    cloudOpacity: 0.55,
     cloudTint: 0x9aa4cf,
   },
   NIGHTTIME: {
@@ -142,8 +142,8 @@ const STATE_PALETTES: Record<LocalEnvironmentalState, DayNightPalette> = {
     sunOpacity: 0.0,
     moonOpacity: 1.0,
     starOpacity: 1.0,
-    cloudOpacity: 0.15,
-    cloudTint: 0x3b537d,
+    cloudOpacity: 0.45,
+    cloudTint: 0x4b689c,
   },
 };
 
