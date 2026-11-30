@@ -11,8 +11,8 @@ export interface SnowmanScene {
 }
 
 /**
- * Builds the friendly 2.5D snowman standing near the Christmas tree,
- * holding a wooden sign reading "Choose a gift box".
+ * Builds the friendly 2.5D snowman standing near the unchosen gift boxes,
+ * wearing a snug curved scarf and holding a compact wooden sign in its left hand.
  */
 export function createSnowman(): SnowmanScene {
   const container = new Container();
@@ -34,26 +34,66 @@ export function createSnowman(): SnowmanScene {
   body.circle(0, -96, 33).fill(0xe4eef9);
   body.circle(-5, -99, 30).fill(0xfafcff);
   // Coal buttons
-  body.circle(-2, -104, 3.6).fill(0x27303f);
-  body.circle(-2, -88, 3.6).fill(0x27303f);
-  body.circle(-2, -48, 3.6).fill(0x27303f);
-
-  // Cozy crimson knit scarf wrapped around the neck
-  body.roundRect(-26, -124, 52, 14, 7).fill(0xc92a35);
-  body.roundRect(10, -116, 13, 34, 5).fill(0xa81f29);
-  body.roundRect(8, -118, 13, 32, 5).fill(0xd93843);
+  body.circle(-2, -104, 3.5).fill(0x27303f);
+  body.circle(-2, -88, 3.5).fill(0x27303f);
+  body.circle(-2, -48, 3.5).fill(0x27303f);
 
   // Head sphere
   body.circle(0, -146, 25).fill(0xe4eef9);
   body.circle(-4, -148, 23).fill(0xfafcff);
 
+  // Snug, curved crimson knit scarf wrapping the neck contour cleanly
+  // Back collar shadow
+  body
+    .moveTo(-21, -124)
+    .quadraticCurveTo(0, -114, 21, -124)
+    .quadraticCurveTo(0, -110, -21, -124)
+    .fill(0x9e1b24);
+  // Main snug neck wrap
+  body
+    .poly([
+      -20, -127,
+      -8, -121,
+      8, -121,
+      20, -127,
+      19, -117,
+      7, -112,
+      -7, -112,
+      -19, -117,
+    ])
+    .fill(0xc92a35);
+  // Subtle knit stripe highlight along scarf
+  body
+    .moveTo(-17, -122)
+    .quadraticCurveTo(0, -115, 17, -122)
+    .stroke({ width: 2, color: 0xf4a261, alpha: 0.75 });
+  // Draped scarf tail resting gently down the torso curve
+  body
+    .poly([
+      4, -115,
+      16, -116,
+      20, -87,
+      9, -85,
+    ])
+    .fill(0xd93843);
+  body
+    .moveTo(10, -85)
+    .lineTo(10, -80)
+    .moveTo(14, -85)
+    .lineTo(14, -79)
+    .moveTo(18, -86)
+    .lineTo(18, -80)
+    .stroke({ width: 1.5, color: 0xfde2c8 });
+  // Knot circle
+  body.circle(10, -117, 6).fill(0xb8222c);
+
   // Rosy cheeks
   body.circle(-13, -142, 4.5).fill({ color: 0xf48fb1, alpha: 0.65 });
   body.circle(11, -142, 4.5).fill({ color: 0xf48fb1, alpha: 0.65 });
 
-  // Carrot nose pointing slightly toward the tree
-  body.poly([1, -147, 23, -143, 1, -139]).fill(0xf97316);
-  body.poly([1, -147, 17, -145, 1, -144]).fill(0xfb923c);
+  // Carrot nose
+  body.poly([1, -147, 22, -143, 1, -139]).fill(0xf97316);
+  body.poly([1, -147, 16, -145, 1, -144]).fill(0xfb923c);
 
   // Warm coal smile
   const smileDots = [
@@ -73,65 +113,74 @@ export function createSnowman(): SnowmanScene {
   body.circle(13, -172, 3.2).fill(0xe63946);
   body.circle(17, -169, 2.6).fill(0x229964);
 
-  // Left twig arm
-  body
-    .moveTo(-28, -100)
-    .lineTo(-56, -114)
-    .lineTo(-65, -124)
-    .stroke({ width: 4, color: 0x6b442a, cap: "round" });
-  body
-    .moveTo(-54, -113)
-    .lineTo(-62, -104)
-    .stroke({ width: 3, color: 0x6b442a, cap: "round" });
-
-  // Right twig arm supporting the wooden sign
+  // Right twig arm (waving/gesturing toward the gifts)
   body
     .moveTo(28, -98)
-    .lineTo(54, -110)
+    .lineTo(52, -110)
+    .lineTo(61, -120)
+    .stroke({ width: 4, color: 0x6b442a, cap: "round" });
+  body
+    .moveTo(50, -109)
+    .lineTo(59, -102)
+    .stroke({ width: 3, color: 0x6b442a, cap: "round" });
+
+  // Left twig arm reaching to grip the handheld sign
+  body
+    .moveTo(-27, -100)
+    .lineTo(-68, -110)
     .stroke({ width: 4, color: 0x6b442a, cap: "round" });
 
   bodyContainer.addChild(body);
 
-  // Expressive eyes (separate graphics so Phase 4 can blink smoothly)
+  // Expressive eyes
   const leftEye = new Graphics();
   leftEye.circle(-9, -152, 2.9).fill(0x1f2937);
   const rightEye = new Graphics();
   rightEye.circle(6, -152, 2.9).fill(0x1f2937);
   bodyContainer.addChild(leftEye, rightEye);
 
-  // Wooden sign held in snowman's hand: "Choose a gift box"
+  // Compact handheld wooden sign gripped in snowman's left hand
   const signContainer = new Container();
-  signContainer.position.set(78, -112);
-  signContainer.rotation = -0.06;
+  signContainer.position.set(-72, -112);
+  signContainer.rotation = -0.12;
 
   const signBoard = new Graphics();
-  // Post
-  signBoard.roundRect(-4, 0, 8, 124, 3).fill(0x6b442a);
-  // Board drop shadow
-  signBoard.roundRect(-58, -42, 120, 48, 8).fill({ color: 0x3b2416, alpha: 0.22 });
-  // Board face
-  signBoard.roundRect(-62, -46, 120, 48, 8).fill(0x9c6644);
-  signBoard.roundRect(-58, -42, 112, 40, 6).fill(0xfdf3dc);
-  signBoard.roundRect(-58, -42, 112, 40, 6).stroke({ width: 2, color: 0x7f4f24 });
-  // Little snow cap on top of sign
-  signBoard.roundRect(-60, -50, 116, 9, 5).fill(0xf8fbff);
+  // Short handheld wooden handle (no long ground post)
+  signBoard.roundRect(-3, -6, 6, 26, 3).fill(0x6b442a);
+  // Small shadow
+  signBoard.roundRect(-41, -38, 86, 34, 6).fill({ color: 0x3b2416, alpha: 0.18 });
+  // Compact wooden board
+  signBoard.roundRect(-44, -40, 86, 34, 6).fill(0x9c6644);
+  signBoard.roundRect(-41, -37, 80, 28, 5).fill(0xfdf3dc);
+  signBoard.roundRect(-41, -37, 80, 28, 5).stroke({ width: 1.5, color: 0x7f4f24 });
+  // Delicate snow cap along top of board
+  signBoard.roundRect(-42, -43, 82, 7, 4).fill(0xf8fbff);
 
   const signText = new Text({
     text: en.world.snowmanSign,
     style: {
       fontFamily: "system-ui, -apple-system, sans-serif",
-      fontSize: 13,
+      fontSize: 10,
       fontWeight: "700",
       fill: 0x432818,
       align: "center",
       wordWrap: true,
-      wordWrapWidth: 102,
+      wordWrapWidth: 74,
     },
   });
   signText.anchor.set(0.5);
-  signText.position.set(-2, -22);
+  signText.position.set(-1, -23);
 
-  signContainer.addChild(signBoard, signText);
+  // Twig hand gripping over the handle so it looks naturally held
+  const gripHand = new Graphics();
+  gripHand
+    .moveTo(2, 2)
+    .lineTo(-4, 6)
+    .moveTo(4, 5)
+    .lineTo(-3, 9)
+    .stroke({ width: 3.5, color: 0x6b442a, cap: "round" });
+
+  signContainer.addChild(signBoard, signText, gripHand);
   bodyContainer.addChild(signContainer);
 
   return { container, bodyContainer, signContainer, leftEye, rightEye };

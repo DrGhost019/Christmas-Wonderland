@@ -18,19 +18,16 @@ const BULB_COLORS = [0xffe066, 0xff6b6b, 0x74c0fc, 0x69db7c, 0xffa94d];
 
 /**
  * Builds the 2.5D decorated Christmas tree centerpiece at TREE_ANCHOR.
- * Exposes light bulbs and topper star so DayNightController and animations can brighten/flicker them.
+ * Garlands, ornaments, and bulbs are mathematically bounded inside each pine tier silhouette.
  */
 export function createChristmasTree(): ChristmasTreeScene {
   const container = new Container();
   container.position.set(TREE_ANCHOR.x, TREE_ANCHOR.y);
 
   const shadowAndSkirt = new Graphics();
-  // Ground shadow
   shadowAndSkirt.ellipse(0, 12, 165, 50).fill({ color: 0xc8d8eb, alpha: 0.72 });
-  // Cozy crimson tree skirt with gold trim
   shadowAndSkirt.ellipse(0, 4, 88, 28).fill(0x9e1b24);
   shadowAndSkirt.ellipse(0, 2, 88, 28).stroke({ width: 4, color: 0xf0c24b });
-  // Wooden trunk
   shadowAndSkirt.roundRect(-19, -58, 38, 62, 6).fill(0x633f28);
   shadowAndSkirt.roundRect(0, -58, 19, 62, 4).fill(0x4d301e);
   container.addChild(shadowAndSkirt);
@@ -45,14 +42,14 @@ export function createChristmasTree(): ChristmasTreeScene {
   ];
 
   const foliage = new Graphics();
+  const garlands = new Graphics();
+
   for (const t of tiers) {
     const hw = t.width / 2;
     const tipY = t.baseY - t.height;
 
-    // Under-tier cast shadow
     foliage.ellipse(0, t.baseY + 4, hw * 0.88, 18).fill({ color: 0x0e3324, alpha: 0.35 });
 
-    // Right shaded half (2.5D depth)
     foliage
       .poly([
         0, tipY,
@@ -62,7 +59,6 @@ export function createChristmasTree(): ChristmasTreeScene {
       ])
       .fill(t.dark);
 
-    // Left sunlit half
     foliage
       .poly([
         0, tipY,
@@ -72,7 +68,6 @@ export function createChristmasTree(): ChristmasTreeScene {
       ])
       .fill(t.mid);
 
-    // Front center highlight wedge
     foliage
       .poly([
         0, tipY + 6,
@@ -82,7 +77,6 @@ export function createChristmasTree(): ChristmasTreeScene {
       ])
       .fill(t.light);
 
-    // Scalloped snow dusting along the outer edge
     foliage
       .poly([
         -hw * 0.94, t.baseY - 3,
@@ -97,47 +91,43 @@ export function createChristmasTree(): ChristmasTreeScene {
         -hw * 0.72, t.baseY - 14,
       ])
       .fill({ color: 0xf4f8ff, alpha: 0.78 });
-  }
-  container.addChild(foliage);
 
-  // Golden tinsel garlands draping across the tiers
-  const garlands = new Graphics();
-  const garlandRows = [
-    { y: -332, halfW: 36, sag: 12 },
-    { y: -275, halfW: 60, sag: 16 },
-    { y: -210, halfW: 85, sag: 20 },
-    { y: -140, halfW: 112, sag: 24 },
-    { y: -64, halfW: 136, sag: 26 },
-  ];
-  for (const row of garlandRows) {
+    // Compute exact tier half-width at garland anchor height so endpoints never protrude
+    const anchorY = t.baseY - t.height * 0.28;
+    const progress = (anchorY - tipY) / (t.height - 4);
+    const tierHalfAtAnchor = hw * 0.96 * progress;
+    const garlandHalfW = tierHalfAtAnchor * 0.78;
+    const sag = Math.max(8, tierHalfAtAnchor * 0.18);
+
     garlands
-      .moveTo(-row.halfW, row.y - 6)
-      .quadraticCurveTo(0, row.y + row.sag, row.halfW, row.y - 4)
-      .stroke({ width: 4, color: 0xf5c84c, alpha: 0.85 });
+      .moveTo(-garlandHalfW, anchorY - 3)
+      .quadraticCurveTo(0, anchorY + sag, garlandHalfW, anchorY - 2)
+      .stroke({ width: 3.5, color: 0xf5c84c, alpha: 0.88, cap: "round" });
   }
-  container.addChild(garlands);
 
-  // Colorful ornaments
+  container.addChild(foliage, garlands);
+
+  // Colorful ornaments positioned inside foliage bounds
   const ornaments = new Graphics();
   const ornamentCoords = [
-    { x: -18, y: -326, r: 6 },
-    { x: 20, y: -312, r: 6 },
-    { x: -42, y: -268, r: 7 },
-    { x: 10, y: -260, r: 7 },
-    { x: 46, y: -272, r: 6.5 },
-    { x: -64, y: -206, r: 8 },
-    { x: -12, y: -195, r: 8 },
-    { x: 42, y: -202, r: 7.5 },
-    { x: 74, y: -214, r: 7 },
-    { x: -88, y: -136, r: 8.5 },
-    { x: -32, y: -124, r: 9 },
-    { x: 28, y: -130, r: 8.5 },
-    { x: 86, y: -142, r: 8 },
-    { x: -112, y: -62, r: 9 },
-    { x: -56, y: -50, r: 9.5 },
-    { x: 4, y: -46, r: 9.5 },
-    { x: 64, y: -54, r: 9 },
-    { x: 114, y: -66, r: 8.5 },
+    { x: -15, y: -332, r: 5.5 },
+    { x: 16, y: -322, r: 5.5 },
+    { x: -34, y: -272, r: 6.5 },
+    { x: 8, y: -264, r: 7 },
+    { x: 38, y: -276, r: 6 },
+    { x: -54, y: -208, r: 7.5 },
+    { x: -10, y: -198, r: 8 },
+    { x: 36, y: -204, r: 7.5 },
+    { x: 64, y: -214, r: 6.5 },
+    { x: -76, y: -138, r: 8 },
+    { x: -28, y: -126, r: 8.5 },
+    { x: 24, y: -132, r: 8.5 },
+    { x: 74, y: -144, r: 7.5 },
+    { x: -98, y: -64, r: 8.5 },
+    { x: -48, y: -52, r: 9 },
+    { x: 4, y: -48, r: 9 },
+    { x: 56, y: -56, r: 8.5 },
+    { x: 96, y: -68, r: 8 },
   ];
 
   ornamentCoords.forEach((o, index) => {
@@ -150,28 +140,28 @@ export function createChristmasTree(): ChristmasTreeScene {
   });
   container.addChild(ornaments);
 
-  // Individual string light bulbs (exposed for dynamic glow/flicker)
+  // Individual string light bulbs (kept inside tree silhouette)
   const lights: TreeLightBulb[] = [];
   const bulbCoords = [
-    { x: -24, y: -340 },
-    { x: 14, y: -334 },
-    { x: -36, y: -290 },
+    { x: -16, y: -346 },
+    { x: 12, y: -338 },
+    { x: -28, y: -292 },
     { x: 4, y: -282 },
-    { x: 38, y: -292 },
-    { x: -58, y: -228 },
-    { x: -18, y: -218 },
-    { x: 24, y: -222 },
-    { x: 60, y: -232 },
-    { x: -80, y: -158 },
-    { x: -36, y: -148 },
-    { x: 12, y: -144 },
-    { x: 56, y: -150 },
-    { x: 92, y: -162 },
-    { x: -102, y: -82 },
-    { x: -54, y: -72 },
-    { x: -6, y: -68 },
-    { x: 44, y: -72 },
-    { x: 96, y: -84 },
+    { x: 30, y: -294 },
+    { x: -48, y: -230 },
+    { x: -16, y: -220 },
+    { x: 20, y: -224 },
+    { x: 50, y: -234 },
+    { x: -68, y: -160 },
+    { x: -30, y: -150 },
+    { x: 10, y: -146 },
+    { x: 48, y: -152 },
+    { x: 78, y: -164 },
+    { x: -88, y: -84 },
+    { x: -46, y: -74 },
+    { x: -4, y: -70 },
+    { x: 40, y: -74 },
+    { x: 82, y: -86 },
   ];
 
   bulbCoords.forEach((b, idx) => {

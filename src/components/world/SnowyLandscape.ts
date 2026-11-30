@@ -1,10 +1,5 @@
 import { Container, Graphics } from "pixi.js";
-import {
-  SNOWMAN_ANCHOR,
-  TREE_ANCHOR,
-  WORLD_LOGICAL_HEIGHT,
-  WORLD_LOGICAL_WIDTH,
-} from "./isometricSceneLayout";
+import { WORLD_LOGICAL_HEIGHT, WORLD_LOGICAL_WIDTH } from "./isometricSceneLayout";
 
 export interface SnowyLandscapeScene {
   container: Container;
@@ -19,7 +14,7 @@ function drawBackgroundPine(g: Graphics, x: number, y: number, scale: number, ti
     { w: 24, h: 26, dy: -60 },
   ];
 
-  g.ellipse(x, y + 4 * scale, 22 * scale, 7 * scale).fill({ color: 0xb7c9de, alpha: 0.45 });
+  g.ellipse(x, y + 4 * scale, 22 * scale, 7 * scale).fill({ color: 0xb7c9de, alpha: 0.42 });
   g.rect(x - 4 * scale, y - 14 * scale, 8 * scale, 16 * scale).fill(0x5b4436);
 
   for (const tier of tiers) {
@@ -42,7 +37,7 @@ function drawBackgroundPine(g: Graphics, x: number, y: number, scale: number, ti
 }
 
 function drawCozyLanternPost(g: Graphics, x: number, y: number, scale = 1): void {
-  g.ellipse(x, y + 3 * scale, 14 * scale, 5 * scale).fill({ color: 0x9cb4cf, alpha: 0.45 });
+  g.ellipse(x, y + 3 * scale, 14 * scale, 5 * scale).fill({ color: 0x9cb4cf, alpha: 0.42 });
   g.roundRect(x - 4 * scale, y - 58 * scale, 8 * scale, 60 * scale, 2).fill(0x6e4b35);
   g.roundRect(x - 4 * scale, y - 58 * scale, 24 * scale, 6 * scale, 2).fill(0x5c3d2a);
 
@@ -56,9 +51,8 @@ function drawCozyLanternPost(g: Graphics, x: number, y: number, scale = 1): void
 }
 
 /**
- * Builds the single-palette 2.5D isometric snowy landscape with two distinct
- * snowy clearings: one for the snowman + unchosen gifts (left) and one for
- * the central Christmas tree + placed wishes (right-center).
+ * Builds the seamless single-palette 2.5D snowy landscape without circular ground plates,
+ * letting the snowman, tree, and gifts rest naturally on rolling snow.
  */
 export function createSnowyLandscape(): SnowyLandscapeScene {
   const container = new Container();
@@ -99,33 +93,25 @@ export function createSnowyLandscape(): SnowyLandscapeScene {
     ])
     .fill(0xe8f1fb);
 
-  // Main snow-covered ground plane
+  // Seamless rolling snow ground (no circular plates or hard outlines)
   const ground = new Graphics();
   ground
     .rect(-800, 495, WORLD_LOGICAL_WIDTH + 1600, 950)
-    .fill(0xf3f7fd);
+    .fill(0xf4f8fe);
 
-  // Left isometric snow clearing beneath the snowman and unchosen gifts
+  // Gentle soft snow horizon undulation for natural 2.5D depth
   ground
-    .ellipse(SNOWMAN_ANCHOR.x, SNOWMAN_ANCHOR.y + 110, 260, 130)
-    .fill(0xe4edf8);
-  ground
-    .ellipse(SNOWMAN_ANCHOR.x, SNOWMAN_ANCHOR.y + 102, 242, 118)
-    .fill(0xfafcff);
-  ground
-    .ellipse(SNOWMAN_ANCHOR.x, SNOWMAN_ANCHOR.y + 114, 224, 106)
-    .stroke({ width: 2.5, color: 0xd9e6f5, alpha: 0.75 });
-
-  // Main isometric snow mound beneath the Christmas tree & placed gifts
-  ground
-    .ellipse(TREE_ANCHOR.x, TREE_ANCHOR.y + 98, 435, 178)
-    .fill(0xe4edf8);
-  ground
-    .ellipse(TREE_ANCHOR.x, TREE_ANCHOR.y + 90, 412, 165)
-    .fill(0xfafcff);
-  ground
-    .ellipse(TREE_ANCHOR.x, TREE_ANCHOR.y + 105, 384, 146)
-    .stroke({ width: 3, color: 0xd9e6f5, alpha: 0.75 });
+    .poly([
+      -800, 520,
+      -200, 498,
+      360, 514,
+      880, 494,
+      1440, 512,
+      2200, 498,
+      2200, 1400,
+      -800, 1400,
+    ])
+    .fill(0xf7faff);
 
   // Distant winter pines framing outer background
   const distantPines = new Graphics();
@@ -142,17 +128,12 @@ export function createSnowyLandscape(): SnowyLandscapeScene {
     drawBackgroundPine(distantPines, p.x, p.y, p.s, p.c);
   }
 
-  // Cozy wooden lantern posts flanking the two clearings without obstructing gifts
+  // Cozy wooden lantern posts flanking the scene
   const props = new Graphics();
   drawCozyLanternPost(props, 82, 595, 0.92);
   drawCozyLanternPost(props, 1300, 585, 0.95);
 
-  // Foreground corner snow drifts
-  const foregroundDrifts = new Graphics();
-  foregroundDrifts.ellipse(150, 835, 300, 85).fill(0xeaf2fc);
-  foregroundDrifts.ellipse(1290, 845, 320, 90).fill(0xeaf2fc);
-
-  worldLayer.addChild(farHills, ground, distantPines, props, foregroundDrifts);
+  worldLayer.addChild(farHills, ground, distantPines, props);
   container.addChild(skyBackdrop, worldLayer);
 
   return { container, skyBackdrop, worldLayer };
