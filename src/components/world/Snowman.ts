@@ -11,45 +11,56 @@ export interface SnowmanScene {
 }
 
 /**
- * Builds the friendly 2.5D snowman standing near the unchosen gift boxes,
- * wearing a snug curved scarf and holding a compact wooden sign in its left hand.
+ * Builds the natural, sculpted 2.5D snowman wearing a knit scarf and holding
+ * a crisp high-DPI wooden sign in its left hand.
  */
 export function createSnowman(): SnowmanScene {
   const container = new Container();
   container.position.set(SNOWMAN_ANCHOR.x, SNOWMAN_ANCHOR.y);
 
-  // Soft snow shadow beneath snowman
+  // Soft multi-ring snow shadow
   const shadow = new Graphics();
-  shadow.ellipse(0, 10, 58, 19).fill({ color: 0xc2d4ea, alpha: 0.72 });
+  shadow.ellipse(0, 11, 60, 20).fill({ color: 0xb4c9e0, alpha: 0.42 });
+  shadow.ellipse(0, 9, 44, 14).fill({ color: 0x9fb8d4, alpha: 0.38 });
   container.addChild(shadow);
 
   const bodyContainer = new Container();
   container.addChild(bodyContainer);
 
   const body = new Graphics();
-  // Bottom sphere
-  body.circle(0, -34, 44).fill(0xe4eef9);
-  body.circle(-6, -37, 40).fill(0xfafcff);
+  // Bottom sphere with soft 3D shading
+  body.circle(0, -34, 44).fill(0xdbe7f5);
+  body.circle(-4, -36, 41).fill(0xedf4fc);
+  body.circle(-9, -40, 34).fill(0xfcfdff);
+
+  // Contact shadow under torso
+  body.ellipse(0, -68, 26, 7).fill({ color: 0xc2d4ea, alpha: 0.55 });
+
   // Middle torso sphere
-  body.circle(0, -96, 33).fill(0xe4eef9);
-  body.circle(-5, -99, 30).fill(0xfafcff);
-  // Coal buttons
-  body.circle(-2, -104, 3.5).fill(0x27303f);
-  body.circle(-2, -88, 3.5).fill(0x27303f);
-  body.circle(-2, -48, 3.5).fill(0x27303f);
+  body.circle(0, -96, 33).fill(0xdbe7f5);
+  body.circle(-3, -98, 30.5).fill(0xedf4fc);
+  body.circle(-7, -101, 25).fill(0xfcfdff);
+
+  // Faceted coal buttons with tiny specular dots
+  for (const by of [-104, -88, -48]) {
+    body.circle(-2, by, 3.6).fill(0x232b38);
+    body.circle(-3, by - 1, 1.1).fill({ color: 0x94a3b8, alpha: 0.5 });
+  }
+
+  // Contact shadow under head
+  body.ellipse(0, -124, 20, 5.5).fill({ color: 0xc2d4ea, alpha: 0.5 });
 
   // Head sphere
-  body.circle(0, -146, 25).fill(0xe4eef9);
-  body.circle(-4, -148, 23).fill(0xfafcff);
+  body.circle(0, -146, 25).fill(0xdbe7f5);
+  body.circle(-2.5, -147.5, 23).fill(0xedf4fc);
+  body.circle(-5.5, -150, 19).fill(0xfcfdff);
 
-  // Snug, curved crimson knit scarf wrapping the neck contour cleanly
-  // Back collar shadow
+  // Snug, curved crimson knit scarf wrapping the neck contour
   body
     .moveTo(-21, -124)
     .quadraticCurveTo(0, -114, 21, -124)
     .quadraticCurveTo(0, -110, -21, -124)
     .fill(0x9e1b24);
-  // Main snug neck wrap
   body
     .poly([
       -20, -127,
@@ -62,19 +73,12 @@ export function createSnowman(): SnowmanScene {
       -19, -117,
     ])
     .fill(0xc92a35);
-  // Subtle knit stripe highlight along scarf
   body
     .moveTo(-17, -122)
     .quadraticCurveTo(0, -115, 17, -122)
-    .stroke({ width: 2, color: 0xf4a261, alpha: 0.75 });
-  // Draped scarf tail resting gently down the torso curve
+    .stroke({ width: 2, color: 0xf4a261, alpha: 0.8 });
   body
-    .poly([
-      4, -115,
-      16, -116,
-      20, -87,
-      9, -85,
-    ])
+    .poly([4, -115, 16, -116, 20, -87, 9, -85])
     .fill(0xd93843);
   body
     .moveTo(10, -85)
@@ -84,31 +88,31 @@ export function createSnowman(): SnowmanScene {
     .moveTo(18, -86)
     .lineTo(18, -80)
     .stroke({ width: 1.5, color: 0xfde2c8 });
-  // Knot circle
   body.circle(10, -117, 6).fill(0xb8222c);
 
   // Rosy cheeks
-  body.circle(-13, -142, 4.5).fill({ color: 0xf48fb1, alpha: 0.65 });
-  body.circle(11, -142, 4.5).fill({ color: 0xf48fb1, alpha: 0.65 });
+  body.circle(-13, -142, 4.5).fill({ color: 0xf48fb1, alpha: 0.58 });
+  body.circle(11, -142, 4.5).fill({ color: 0xf48fb1, alpha: 0.58 });
 
-  // Carrot nose
-  body.poly([1, -147, 22, -143, 1, -139]).fill(0xf97316);
-  body.poly([1, -147, 16, -145, 1, -144]).fill(0xfb923c);
+  // Sculpted carrot nose with highlight & shadow
+  body.poly([1, -147, 22, -143, 1, -139]).fill(0xea580c);
+  body.poly([1, -147, 19, -144.5, 1, -143]).fill(0xfb923c);
 
   // Warm coal smile
-  const smileDots = [
+  for (const d of [
     { x: -9, y: -135 },
     { x: -4, y: -132 },
     { x: 2, y: -132 },
     { x: 7, y: -135 },
-  ];
-  for (const d of smileDots) {
+  ]) {
     body.circle(d.x, d.y, 1.9).fill(0x27303f);
   }
 
-  // Top hat with crimson band & holly accent
-  body.ellipse(0, -166, 30, 8).fill(0x232933);
-  body.roundRect(-18, -196, 36, 30, 4).fill(0x2c3340);
+  // Top hat with felt shading, crimson band & holly accent
+  body.ellipse(0, -166, 30, 8).fill(0x1f252e);
+  body.ellipse(-2, -167, 28, 6.5).fill(0x2c3340);
+  body.roundRect(-18, -196, 36, 30, 4).fill(0x262d38);
+  body.roundRect(-16, -195, 22, 28, 3).fill(0x323b49);
   body.rect(-18, -175, 36, 7).fill(0xc92a35);
   body.circle(13, -172, 3.2).fill(0xe63946);
   body.circle(17, -169, 2.6).fill(0x229964);
@@ -132,32 +136,32 @@ export function createSnowman(): SnowmanScene {
 
   bodyContainer.addChild(body);
 
-  // Expressive eyes
+  // Expressive eyes with subtle catchlight
   const leftEye = new Graphics();
   leftEye.circle(-9, -152, 2.9).fill(0x1f2937);
+  leftEye.circle(-9.8, -152.9, 0.9).fill(0xffffff);
+
   const rightEye = new Graphics();
   rightEye.circle(6, -152, 2.9).fill(0x1f2937);
+  rightEye.circle(5.2, -152.9, 0.9).fill(0xffffff);
   bodyContainer.addChild(leftEye, rightEye);
 
-  // Compact handheld wooden sign gripped in snowman's left hand
+  // Compact high-DPI handheld wooden sign gripped in snowman's left hand
   const signContainer = new Container();
   signContainer.position.set(-72, -112);
   signContainer.rotation = -0.12;
 
   const signBoard = new Graphics();
-  // Short handheld wooden handle (no long ground post)
   signBoard.roundRect(-3, -6, 6, 26, 3).fill(0x6b442a);
-  // Small shadow
   signBoard.roundRect(-41, -38, 86, 34, 6).fill({ color: 0x3b2416, alpha: 0.18 });
-  // Compact wooden board
   signBoard.roundRect(-44, -40, 86, 34, 6).fill(0x9c6644);
   signBoard.roundRect(-41, -37, 80, 28, 5).fill(0xfdf3dc);
   signBoard.roundRect(-41, -37, 80, 28, 5).stroke({ width: 1.5, color: 0x7f4f24 });
-  // Delicate snow cap along top of board
   signBoard.roundRect(-42, -43, 82, 7, 4).fill(0xf8fbff);
 
   const signText = new Text({
     text: en.world.snowmanSign,
+    resolution: 2,
     style: {
       fontFamily: "system-ui, -apple-system, sans-serif",
       fontSize: 10,
@@ -171,7 +175,6 @@ export function createSnowman(): SnowmanScene {
   signText.anchor.set(0.5);
   signText.position.set(-1, -23);
 
-  // Twig hand gripping over the handle so it looks naturally held
   const gripHand = new Graphics();
   gripHand
     .moveTo(2, 2)

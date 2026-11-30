@@ -35,16 +35,16 @@ function drawIsometricGiftBox(
   const bodyH = 22;
   const lidH = 7;
 
-  // Ground shadow
-  g.ellipse(0, 4, halfW + 4, halfD + 2).fill({ color: 0x9bb2cc, alpha: 0.46 });
+  // Soft cast shadow
+  g.ellipse(0, 4.5, halfW + 4.5, halfD + 2.5).fill({ color: 0x9bb2cc, alpha: 0.42 });
 
   // Warm golden aura under the visitor's own gift
   if (isOwnGift) {
-    g.ellipse(0, 1, halfW + 10, halfD + 6).fill({ color: 0xffd166, alpha: 0.34 });
-    g.ellipse(0, 1, halfW + 10, halfD + 6).stroke({
+    g.ellipse(0, 1, halfW + 11, halfD + 6.5).fill({ color: 0xffd166, alpha: 0.34 });
+    g.ellipse(0, 1, halfW + 11, halfD + 6.5).stroke({
       width: 2,
       color: 0xf59e0b,
-      alpha: 0.9,
+      alpha: 0.92,
     });
   }
 
@@ -53,20 +53,15 @@ function drawIsometricGiftBox(
   const frontY = halfD;
 
   // Left body face
-  g.poly([
-    leftX, -bodyH,
-    0, frontY - bodyH,
-    0, frontY,
-    leftX, 0,
-  ]).fill(palette.leftColor);
+  g.poly([leftX, -bodyH, 0, frontY - bodyH, 0, frontY, leftX, 0]).fill(palette.leftColor);
 
   // Right shaded body face
-  g.poly([
-    0, frontY - bodyH,
-    rightX, -bodyH,
-    rightX, 0,
-    0, frontY,
-  ]).fill(palette.rightColor);
+  g.poly([0, frontY - bodyH, rightX, -bodyH, rightX, 0, 0, frontY]).fill(palette.rightColor);
+
+  // Subtle corner bevel highlight
+  g.moveTo(0, frontY - bodyH)
+    .lineTo(0, frontY)
+    .stroke({ width: 1, color: 0xffffff, alpha: 0.14 });
 
   // Vertical ribbons on left and right faces
   g.poly([
@@ -89,26 +84,22 @@ function drawIsometricGiftBox(
   const lidBottom = -bodyH + 2;
   const lidTop = lidBottom - lidH;
 
-  g.poly([
-    -lw, lidTop,
-    0, lidTop + ld,
-    0, lidBottom + ld,
-    -lw, lidBottom,
-  ]).fill(palette.leftColor);
+  g.poly([-lw, lidTop, 0, lidTop + ld, 0, lidBottom + ld, -lw, lidBottom]).fill(
+    palette.leftColor
+  );
+  g.poly([0, lidTop + ld, lw, lidTop, lw, lidBottom, 0, lidBottom + ld]).fill(
+    palette.rightColor
+  );
+  g.poly([0, lidTop - ld, lw, lidTop, 0, lidTop + ld, -lw, lidTop]).fill(
+    palette.lidColor
+  );
 
-  g.poly([
-    0, lidTop + ld,
-    lw, lidTop,
-    lw, lidBottom,
-    0, lidBottom + ld,
-  ]).fill(palette.rightColor);
-
-  g.poly([
-    0, lidTop - ld,
-    lw, lidTop,
-    0, lidTop + ld,
-    -lw, lidTop,
-  ]).fill(palette.lidColor);
+  // Crisp top edge sheen
+  g.poly([0, lidTop - ld, lw, lidTop, 0, lidTop + ld, -lw, lidTop]).stroke({
+    width: 1,
+    color: 0xffffff,
+    alpha: 0.22,
+  });
 
   // Crossed ribbons across top diamond
   g.poly([
@@ -125,16 +116,17 @@ function drawIsometricGiftBox(
     -lw * 0.52, lidTop + ld * 0.48,
   ]).fill(palette.ribbonColor);
 
-  // 3D ribbon bow on top
+  // Double-looped 3D ribbon bow on top
   const bowY = lidTop - 2;
-  g.ellipse(-6.5, bowY - 3, 7, 4).fill(palette.ribbonColor);
-  g.ellipse(6.5, bowY - 3, 7, 4).fill(palette.ribbonShade);
-  g.circle(0, bowY - 2, 3.6).fill(palette.bowHighlight);
+  g.ellipse(-7, bowY - 3, 7.2, 4.2).fill(palette.ribbonColor);
+  g.ellipse(-6.5, bowY - 3.2, 3.8, 2).fill({ color: palette.bowHighlight, alpha: 0.55 });
+  g.ellipse(7, bowY - 3, 7.2, 4.2).fill(palette.ribbonShade);
+  g.ellipse(6.5, bowY - 3.2, 3.8, 2).fill({ color: palette.ribbonColor, alpha: 0.65 });
+  g.circle(0, bowY - 2, 3.8).fill(palette.bowHighlight);
 }
 
 /**
- * Builds a depth-sorted isometric gift group anchored around a given zone
- * (either unchosen gifts near the snowman or placed gifts beneath the tree).
+ * Builds a depth-sorted isometric gift group anchored around a given zone.
  */
 export function createGiftBoxes(): GiftBoxesScene {
   const container = new Container();
@@ -183,6 +175,7 @@ export function createGiftBoxes(): GiftBoxesScene {
 
         const label = new Text({
           text: en.world.yourWishBadge,
+          resolution: 2,
           style: {
             fontFamily: "system-ui, -apple-system, sans-serif",
             fontSize: 10,

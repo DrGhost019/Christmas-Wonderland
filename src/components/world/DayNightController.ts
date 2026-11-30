@@ -8,6 +8,8 @@ export interface DayNightSceneTargets {
   skyDecorContainer: Container;
   litContainers: Container[];
   tree: ChristmasTreeScene;
+  lanternGlows: Container[];
+  renderResolution: number;
 }
 
 export interface DayNightPixiController {
@@ -20,7 +22,8 @@ export interface DayNightPixiController {
 }
 
 interface CloudSprite {
-  graphic: Graphics;
+  container: Container;
+  body: Graphics;
   baseX: number;
   baseY: number;
   speed: number;
@@ -36,40 +39,69 @@ const SKY_LEFT = -900;
 const SKY_WIDTH = WORLD_LOGICAL_WIDTH + 1800;
 const SKY_TOP = -650;
 const SKY_BOTTOM = 620;
-const SKY_BANDS = 28;
+const SKY_BANDS = 40;
 
-function drawCloudShape(g: Graphics, scale: number): void {
-  g.ellipse(0, 0, 56 * scale, 18 * scale).fill(0xffffff);
-  g.circle(-24 * scale, -8 * scale, 22 * scale).fill(0xffffff);
-  g.circle(6 * scale, -14 * scale, 26 * scale).fill(0xffffff);
-  g.circle(32 * scale, -6 * scale, 18 * scale).fill(0xffffff);
+/**
+ * Draws a smooth, single-contour fluffy cloud silhouette (no overlapping internal shapes)
+ * so opacity fading at any hour never reveals circular seams.
+ */
+function drawUnifiedCloud(g: Graphics, scale: number): void {
+  const s = scale;
+  g.moveTo(-58 * s, 14 * s)
+    .bezierCurveTo(-72 * s, 14 * s, -74 * s, -6 * s, -54 * s, -8 * s)
+    .bezierCurveTo(-50 * s, -26 * s, -28 * s, -30 * s, -16 * s, -18 * s)
+    .bezierCurveTo(-6 * s, -38 * s, 26 * s, -38 * s, 34 * s, -16 * s)
+    .bezierCurveTo(52 * s, -20 * s, 68 * s, -8 * s, 62 * s, 8 * s)
+    .bezierCurveTo(68 * s, 14 * s, 60 * s, 18 * s, 48 * s, 18 * s)
+    .lineTo(-48 * s, 18 * s)
+    .bezierCurveTo(-55 * s, 18 * s, -58 * s, 16 * s, -58 * s, 14 * s)
+    .closePath()
+    .fill(0xffffff);
 }
 
 /**
- * Central PixiJS controller for dynamic sky gradients, sun/moon arcs, stars,
- * clouds, ColorMatrixFilter world tinting, and tree light intensity.
+ * Central PixiJS controller for HiDPI ColorMatrixFilter tinting, smooth sky gradients,
+ * unified cloud silhouettes, sun/moon arcs, stars, and additive tree + lantern lights.
  */
 export function createDayNightController(
   targets: DayNightSceneTargets
 ): DayNightPixiController {
-  const { skyBackdrop, skyDecorContainer, litContainers, tree } = targets;
+  const {
+    skyBackdrop,
+    skyDecorContainer,
+    litContainers,
+    tree,
+    lanternGlows,
+    renderResolution,
+  } = targets;
 
-  // ColorMatrixFilter adjusts the single-palette 2.5D world across Day/Sunset/Twilight/Night
+  // Match renderer HiDPI resolution & antialiasing so filters never blur artwork
   const worldFilter = new ColorMatrixFilter();
+  worldFilter.resolution = renderResolution;
+  worldFilter.antialias = "on";
+
   for (const c of litContainers) {
     c.filters = [worldFilter];
   }
 
-  // Stars layer
+  // Stars layer with subtle 4-point sparkles on brighter stars
   const starsLayer = new Container();
   const stars: StarDot[] = [];
-  for (let i = 0; i < 65; i++) {
-    // Deterministic pseudo-random sky distribution
+  for (let i = 0; i < 72; i++) {
     const sx = ((i * 227) % 1920) - 240;
-    const sy = ((i * 113) % 410) - 30;
-    const radius = i % 5 === 0 ? 2.2 : i % 2 === 0 ? 1.5 : 1.1;
+    const sy = ((i * 113) % 415) - 35;
+    const radius = i % 6 === 0 ? 2.1 : i % 2 === 0 ? 1.45 : 1.05;
     const star = new Graphics();
-    star.circle(sx, sy, radius).fill(i % 7 === 0 ? 0xffe8a3 : 0xffffff);
+    const starColor = i % 7 === 0 ? 0xffe8a3 : 0xffffff;
+    star.circle(sx, sy, radius).fill(starColor);
+    if (i % 9 === 0) {
+      star
+        .moveTo(sx - 5.5, sy)
+        .lineTo(sx + 5.5, sy)
+        .moveTo(sx, sy - 5.5)
+        .lineTo(sx, sy + 5.5)
+        .stroke({ width: 1, color: starColor, alpha: 0.75 });
+    }
     starsLayer.addChild(star);
     stars.push({
       graphic: star,
@@ -78,41 +110,44 @@ export function createDayNightController(
     });
   }
 
-  // Sun object
+  // Sun with soft multi-ring radial bloom
   const sunContainer = new Container();
   const sunGraphic = new Graphics();
-  sunGraphic.circle(0, 0, 74).fill({ color: 0xffeb99, alpha: 0.22 });
-  sunGraphic.circle(0, 0, 48).fill({ color: 0xffe066, alpha: 0.36 });
-  sunGraphic.circle(0, 0, 31).fill(0xfff3b0);
+  for (let r = 82; r >= 34; r -= 8) {
+    sunGraphic.circle(0, 0, r).fill({ color: 0xffe484, alpha: 0.05 });
+  }
+  sunGraphic.circle(0, 0, 31).fill(0xfff4b8);
   sunContainer.addChild(sunGraphic);
 
-  // Moon object
+  // Moon with soft multi-ring lunar halo
   const moonContainer = new Container();
   const moonGraphic = new Graphics();
-  moonGraphic.circle(0, 0, 58).fill({ color: 0xbfd7ff, alpha: 0.18 });
-  moonGraphic.circle(0, 0, 36).fill({ color: 0xdbeafe, alpha: 0.28 });
+  for (let r = 64; r >= 28; r -= 7) {
+    moonGraphic.circle(0, 0, r).fill({ color: 0xcfe2ff, alpha: 0.045 });
+  }
   moonGraphic.circle(0, 0, 26).fill(0xf8fafc);
-  // Subtle crescent / lunar craters
-  moonGraphic.circle(-7, -5, 5).fill({ color: 0xcbd5e1, alpha: 0.45 });
-  moonGraphic.circle(8, 7, 3.8).fill({ color: 0xcbd5e1, alpha: 0.38 });
-  moonGraphic.circle(5, -9, 2.5).fill({ color: 0xcbd5e1, alpha: 0.35 });
+  moonGraphic.circle(-7, -5, 4.8).fill({ color: 0xcbd5e1, alpha: 0.42 });
+  moonGraphic.circle(8, 7, 3.6).fill({ color: 0xcbd5e1, alpha: 0.35 });
+  moonGraphic.circle(5, -9, 2.4).fill({ color: 0xcbd5e1, alpha: 0.32 });
   moonContainer.addChild(moonGraphic);
 
-  // Clouds layer
+  // Unified smooth clouds (no overlapping circle seams)
   const cloudsLayer = new Container();
   const clouds: CloudSprite[] = [];
   const cloudSpecs = [
-    { x: 160, y: 120, s: 1.05, speed: 6 },
-    { x: 520, y: 88, s: 0.85, speed: 4.5 },
-    { x: 980, y: 135, s: 1.15, speed: 5.5 },
-    { x: 1290, y: 95, s: 0.9, speed: 4 },
+    { x: 165, y: 122, s: 1.05, speed: 6 },
+    { x: 525, y: 90, s: 0.85, speed: 4.5 },
+    { x: 980, y: 138, s: 1.15, speed: 5.5 },
+    { x: 1295, y: 98, s: 0.9, speed: 4 },
   ];
   for (const spec of cloudSpecs) {
-    const cg = new Graphics();
-    drawCloudShape(cg, spec.s);
-    cg.position.set(spec.x, spec.y);
-    cloudsLayer.addChild(cg);
-    clouds.push({ graphic: cg, baseX: spec.x, baseY: spec.y, speed: spec.speed });
+    const container = new Container();
+    const body = new Graphics();
+    drawUnifiedCloud(body, spec.s);
+    container.addChild(body);
+    container.position.set(spec.x, spec.y);
+    cloudsLayer.addChild(container);
+    clouds.push({ container, body, baseX: spec.x, baseY: spec.y, speed: spec.speed });
   }
 
   skyDecorContainer.addChild(starsLayer, sunContainer, moonContainer, cloudsLayer);
@@ -140,7 +175,6 @@ export function createDayNightController(
         .fill(color);
     }
 
-    // Fill lower region cleanly under horizon
     skyBackdrop
       .rect(SKY_LEFT, SKY_BOTTOM - 2, SKY_WIDTH, WORLD_LOGICAL_HEIGHT + 400)
       .fill(palette.skyBottom);
@@ -153,7 +187,6 @@ export function createDayNightController(
   ): void {
     redrawSkyGradient(palette);
 
-    // Apply tint + brightness matrix to the 2.5D snow world
     const [r, g, b] = palette.worldTint;
     const br = palette.worldBrightness;
     worldFilter.matrix = [
@@ -163,19 +196,19 @@ export function createDayNightController(
       0, 0, 0, 1, 0,
     ];
 
-    // Celestial arc positions across the sky
+    // Keep sun & moon arcs in clear sky away from StarCountdown & tree star
     const sunAngle = Math.PI * (0.08 + sunProgress * 0.84);
     sunContainer.position.set(
-      WORLD_LOGICAL_WIDTH * 0.5 - Math.cos(sunAngle) * 560,
-      430 - Math.sin(sunAngle) * 320
+      480 - Math.cos(sunAngle) * 340,
+      365 - Math.sin(sunAngle) * 235
     );
     sunContainer.alpha = palette.sunOpacity;
     sunContainer.visible = palette.sunOpacity > 0.02;
 
     const moonAngle = Math.PI * (0.12 + moonProgress * 0.76);
     moonContainer.position.set(
-      WORLD_LOGICAL_WIDTH * 0.5 - Math.cos(moonAngle) * 520,
-      410 - Math.sin(moonAngle) * 300
+      495 - Math.cos(moonAngle) * 330,
+      360 - Math.sin(moonAngle) * 225
     );
     moonContainer.alpha = palette.moonOpacity;
     moonContainer.visible = palette.moonOpacity > 0.02;
@@ -183,28 +216,35 @@ export function createDayNightController(
     starsLayer.alpha = palette.starOpacity;
     starsLayer.visible = palette.starOpacity > 0.02;
 
-    cloudsLayer.alpha = palette.cloudOpacity;
-    cloudsLayer.visible = palette.cloudOpacity > 0.02;
+    // Fade clouds smoothly out before night so night sky stays clean and starry
+    const effectiveCloudAlpha =
+      palette.cloudOpacity > 0.25 ? palette.cloudOpacity : 0;
+    cloudsLayer.alpha = effectiveCloudAlpha;
+    cloudsLayer.visible = effectiveCloudAlpha > 0.02;
     for (const c of clouds) {
-      c.graphic.tint = palette.cloudTint;
+      c.body.tint = palette.cloudTint;
     }
 
     currentLightIntensity = palette.lightIntensity;
 
-    // Scale tree topper star glow & bulbs according to ambient darkness
-    tree.topperStar.alpha = 0.75 + currentLightIntensity * 0.25;
+    // Illuminate tree topper star and both lantern posts brightly as darkness deepens
+    tree.topperStar.alpha = 0.78 + currentLightIntensity * 0.22;
+    for (const glow of lanternGlows) {
+      glow.alpha = 0.45 + currentLightIntensity * 0.55;
+      glow.scale.set(0.9 + currentLightIntensity * 0.25);
+    }
   }
 
   function stepAmbientSky(elapsedSec: number): void {
-    // Gentle cloud drift
-    for (const c of clouds) {
-      const span = WORLD_LOGICAL_WIDTH + 400;
-      const shifted = ((c.baseX + elapsedSec * c.speed + 200) % span) - 200;
-      c.graphic.position.x = shifted;
-      c.graphic.position.y = c.baseY + Math.sin(elapsedSec * 0.35 + c.baseX) * 3;
+    if (cloudsLayer.visible) {
+      for (const c of clouds) {
+        const span = WORLD_LOGICAL_WIDTH + 400;
+        const shifted = ((c.baseX + elapsedSec * c.speed + 200) % span) - 200;
+        c.container.position.x = shifted;
+        c.container.position.y = c.baseY + Math.sin(elapsedSec * 0.35 + c.baseX) * 3;
+      }
     }
 
-    // Subtle star shimmer when visible
     if (starsLayer.visible) {
       for (const s of stars) {
         s.graphic.alpha =
@@ -212,12 +252,18 @@ export function createDayNightController(
       }
     }
 
-    // Tree lights glow brighter in Sunset/Twilight/Night and flicker gently
+    // All tree bulbs glow and twinkle richly
     for (const bulb of tree.lights) {
-      const flicker = 0.82 + Math.sin(elapsedSec * 2.6 + bulb.phase) * 0.18;
-      bulb.graphic.alpha = (0.38 + currentLightIntensity * 0.62) * flicker;
-      bulb.graphic.scale.set(0.9 + currentLightIntensity * 0.25);
+      const flicker = 0.86 + Math.sin(elapsedSec * 2.6 + bulb.phase) * 0.14;
+      bulb.graphic.alpha = (0.55 + currentLightIntensity * 0.45) * flicker;
+      bulb.graphic.scale.set(0.95 + currentLightIntensity * 0.35);
     }
+
+    // Subtle warm flame flicker on both lantern glows
+    lanternGlows.forEach((glow, idx) => {
+      const pulse = 0.94 + Math.sin(elapsedSec * 3.4 + idx * 1.7) * 0.06;
+      glow.scale.set((0.9 + currentLightIntensity * 0.25) * pulse);
+    });
   }
 
   return { applyVisuals, stepAmbientSky };

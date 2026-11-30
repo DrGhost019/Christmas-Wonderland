@@ -31,7 +31,8 @@ export interface ChristmasWorldProps {
 }
 
 /**
- * Full-viewport 2.5D PixiJS isometric diorama with integrated DayNightController.
+ * Full-viewport 2.5D PixiJS isometric diorama with HiDPI rendering,
+ * integrated DayNightController, and unfiltered additive tree + lantern lights.
  */
 export function ChristmasWorld({
   unchosenGifts,
@@ -65,11 +66,13 @@ export function ChristmasWorld({
     const app = new Application();
 
     const setup = async () => {
+      const renderResolution = Math.min(window.devicePixelRatio || 1, 2);
+
       await app.init({
         resizeTo: host,
         antialias: true,
         backgroundColor: 0x0c1b3a,
-        resolution: Math.min(window.devicePixelRatio || 1, 2),
+        resolution: renderResolution,
         autoDensity: true,
       });
 
@@ -95,9 +98,13 @@ export function ChristmasWorld({
       snowmanGiftsRef.current = snowmanGiftGroup;
       treeGiftsRef.current = treeGiftGroup;
 
-      // Insert sky decor between skyBackdrop and worldLayer so sun/moon/stars sit behind mountains
+      // Insert sky decor behind mountains and keep lanternGlowLayer unfiltered above worldLayer
       landscape.container.removeChild(landscape.worldLayer);
-      landscape.container.addChild(skyDecorContainer, landscape.worldLayer);
+      landscape.container.addChild(
+        skyDecorContainer,
+        landscape.worldLayer,
+        landscape.lanternGlowLayer
+      );
 
       sceneRoot.addChild(
         landscape.container,
@@ -119,6 +126,8 @@ export function ChristmasWorld({
           treeGiftGroup.container,
         ],
         tree,
+        lanternGlows: landscape.lanternGlows,
+        renderResolution,
       });
       dayNightRef.current = dayNight;
 
