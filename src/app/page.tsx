@@ -6,6 +6,7 @@ import type { DisplayGiftItem } from "@/components/world/GiftBoxes";
 import {
   GIFT_PALETTES,
   buildPreviewShowcaseGifts,
+  buildSnowmanUnchosenGifts,
 } from "@/lib/constants/giftStyles";
 import en from "@/locales/en.json";
 import type { WorldSummaryResponse } from "@/types/world";
@@ -36,11 +37,19 @@ export default function HomePage() {
     };
   }, []);
 
-  const showcaseGifts = useMemo<DisplayGiftItem[]>(() => {
-    const base = buildPreviewShowcaseGifts(shuffleOffset, 32);
-    return base.map((gift, index) => ({
+  // Unchosen gift boxes resting near the snowman for wish selection
+  const unchosenGifts = useMemo<DisplayGiftItem[]>(() => {
+    return buildSnowmanUnchosenGifts().map((gift) => ({
       ...gift,
-      // Highlight slot 10 near the front-center when previewing own gift
+      zone: "snowman-unchosen",
+    }));
+  }, []);
+
+  // Placed gifts resting beneath the Christmas tree (32 non-overlapping slots)
+  const treeGifts = useMemo<DisplayGiftItem[]>(() => {
+    return buildPreviewShowcaseGifts(shuffleOffset, 32).map((gift, index) => ({
+      ...gift,
+      zone: "tree-placed",
       isOwnGift: showOwnGiftPreview && index === 10,
     }));
   }, [shuffleOffset, showOwnGiftPreview]);
@@ -58,7 +67,8 @@ export default function HomePage() {
   return (
     <main className="relative h-dvh w-screen overflow-hidden bg-[#cfe4f7]">
       <ChristmasWorld
-        gifts={showcaseGifts}
+        unchosenGifts={unchosenGifts}
+        treeGifts={treeGifts}
         onSelectGift={(gift) => setSelectedGift(gift)}
       />
 
@@ -93,7 +103,9 @@ export default function HomePage() {
               <p className="mt-0.5 text-xs text-slate-200">
                 {selectedGift.isOwnGift
                   ? "This gift belongs to your wish and rests safely beneath the tree."
-                  : "Gift selected — Wish parchment & gift opening will connect here in Phases 5 & 7."}
+                  : selectedGift.zone === "snowman-unchosen"
+                    ? "Unchosen gift selected near the snowman — wish parchment will open here in Phase 5."
+                    : "Placed gift beneath the tree — gift unwrapping will connect here in Phase 7."}
               </p>
             </div>
             <button

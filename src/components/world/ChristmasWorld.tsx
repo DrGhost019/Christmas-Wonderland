@@ -2,30 +2,46 @@
 
 import { Application, Container } from "pixi.js";
 import { useEffect, useRef } from "react";
+import {
+  GIFT_SLOTS_32,
+  SNOWMAN_UNCHOSEN_SLOTS,
+} from "@/lib/constants/giftStyles";
 import { createChristmasTree } from "./ChristmasTree";
 import { createGiftBoxes, type DisplayGiftItem } from "./GiftBoxes";
-import { computeDioramaTransform } from "./isometricSceneLayout";
+import {
+  SNOWMAN_ANCHOR,
+  TREE_ANCHOR,
+  computeDioramaTransform,
+} from "./isometricSceneLayout";
 import { createSnowman } from "./Snowman";
 import { createSnowyLandscape } from "./SnowyLandscape";
 
 export interface ChristmasWorldProps {
-  gifts: DisplayGiftItem[];
+  unchosenGifts: DisplayGiftItem[];
+  treeGifts: DisplayGiftItem[];
   onSelectGift: (gift: DisplayGiftItem) => void;
 }
 
 /**
- * Full-viewport 2.5D PixiJS isometric diorama containing:
- * snowy landscape, decorated Christmas tree centerpiece, friendly snowman,
- * and up to 32 depth-sorted gift boxes.
+ * Full-viewport 2.5D PixiJS isometric diorama:
+ * - Left clearing: Friendly snowman + unchosen gift boxes
+ * - Right-center clearing: Decorated Christmas tree + submitted wish gifts
  */
-export function ChristmasWorld({ gifts, onSelectGift }: ChristmasWorldProps) {
+export function ChristmasWorld({
+  unchosenGifts,
+  treeGifts,
+  onSelectGift,
+}: ChristmasWorldProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const giftBoxesRef = useRef<ReturnType<typeof createGiftBoxes> | null>(null);
+  const snowmanGiftsRef = useRef<ReturnType<typeof createGiftBoxes> | null>(null);
+  const treeGiftsRef = useRef<ReturnType<typeof createGiftBoxes> | null>(null);
   const onSelectGiftRef = useRef(onSelectGift);
-  const giftsRef = useRef(gifts);
+  const unchosenGiftsRef = useRef(unchosenGifts);
+  const treeGiftsStateRef = useRef(treeGifts);
 
   onSelectGiftRef.current = onSelectGift;
-  giftsRef.current = gifts;
+  unchosenGiftsRef.current = unchosenGifts;
+  treeGiftsStateRef.current = treeGifts;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -59,19 +75,33 @@ export function ChristmasWorld({ gifts, onSelectGift }: ChristmasWorldProps) {
       const landscape = createSnowyLandscape();
       const tree = createChristmasTree();
       const snowman = createSnowman();
-      const giftBoxes = createGiftBoxes();
-      giftBoxesRef.current = giftBoxes;
+      const snowmanGiftGroup = createGiftBoxes();
+      const treeGiftGroup = createGiftBoxes();
+
+      snowmanGiftsRef.current = snowmanGiftGroup;
+      treeGiftsRef.current = treeGiftGroup;
 
       sceneRoot.addChild(
         landscape.container,
         tree.container,
         snowman.container,
-        giftBoxes.container
+        snowmanGiftGroup.container,
+        treeGiftGroup.container
       );
       app.stage.addChild(sceneRoot);
 
-      // Populate initial gift slots
-      giftBoxes.setGifts(giftsRef.current, (gift) => onSelectGiftRef.current(gift));
+      snowmanGiftGroup.setGifts(
+        unchosenGiftsRef.current,
+        SNOWMAN_ANCHOR,
+        SNOWMAN_UNCHOSEN_SLOTS,
+        (gift) => onSelectGiftRef.current(gift)
+      );
+      treeGiftGroup.setGifts(
+        treeGiftsStateRef.current,
+        TREE_ANCHOR,
+        GIFT_SLOTS_32,
+        (gift) => onSelectGiftRef.current(gift)
+      );
 
       const applyLayout = () => {
         const w = host.clientWidth || window.innerWidth;
@@ -88,7 +118,6 @@ export function ChristmasWorld({ gifts, onSelectGift }: ChristmasWorldProps) {
       });
       resizeObserver.observe(host);
 
-      // Subtle living pulse for the topper star in Phase 2
       let elapsed = 0;
       app.ticker.add((ticker) => {
         elapsed += ticker.deltaMS * 0.001;
@@ -101,7 +130,8 @@ export function ChristmasWorld({ gifts, onSelectGift }: ChristmasWorldProps) {
 
     return () => {
       destroyed = true;
-      giftBoxesRef.current = null;
+      snowmanGiftsRef.current = null;
+      treeGiftsRef.current = null;
       resizeObserver?.disconnect();
       if (app.renderer) {
         app.destroy(true, { children: true });
@@ -109,10 +139,23 @@ export function ChristmasWorld({ gifts, onSelectGift }: ChristmasWorldProps) {
     };
   }, []);
 
-  // Re-render gift slots whenever the gift array updates (e.g., Shuffle or Own Gift toggle)
   useEffect(() => {
-    giftBoxesRef.current?.setGifts(gifts, (gift) => onSelectGiftRef.current(gift));
-  }, [gifts]);
+    snowmanGiftsRef.current?.setGifts(
+      unchosenGifts,
+      SNOWMAN_ANCHOR,
+      SNOWMAN_UNCHOSEN_SLOTS,
+      (gift) => onSelectGiftRef.current(gift)
+    );
+  }, [unchosenGifts]);
+
+  useEffect(() => {
+    treeGiftsRef.current?.setGifts(
+      treeGifts,
+      TREE_ANCHOR,
+      GIFT_SLOTS_32,
+      (gift) => onSelectGiftRef.current(gift)
+    );
+  }, [treeGifts]);
 
   return (
     <div

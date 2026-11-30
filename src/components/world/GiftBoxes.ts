@@ -2,20 +2,22 @@ import { Container, Graphics, Text } from "pixi.js";
 import en from "@/locales/en.json";
 import {
   GIFT_PALETTES,
-  GIFT_SLOTS_32,
   type GiftPalette,
+  type GiftSlotCoordinate,
 } from "@/lib/constants/giftStyles";
 import type { PublicGiftMetadata } from "@/types/gift";
-import { TREE_ANCHOR } from "./isometricSceneLayout";
 
 export interface DisplayGiftItem extends PublicGiftMetadata {
   isOwnGift?: boolean;
+  zone: "snowman-unchosen" | "tree-placed";
 }
 
 export interface GiftBoxesScene {
   container: Container;
   setGifts: (
     gifts: DisplayGiftItem[],
+    anchor: { x: number; y: number },
+    slots: GiftSlotCoordinate[],
     onSelect: (gift: DisplayGiftItem) => void
   ) => void;
 }
@@ -34,23 +36,21 @@ function drawIsometricGiftBox(
   const lidH = 7;
 
   // Ground shadow
-  g.ellipse(0, 4, halfW + 4, halfD + 2).fill({ color: 0x9bb2cc, alpha: 0.48 });
+  g.ellipse(0, 4, halfW + 4, halfD + 2).fill({ color: 0x9bb2cc, alpha: 0.46 });
 
   // Warm golden aura under the visitor's own gift
   if (isOwnGift) {
-    g.ellipse(0, 1, halfW + 11, halfD + 7).fill({ color: 0xffd166, alpha: 0.34 });
-    g.ellipse(0, 1, halfW + 11, halfD + 7).stroke({
+    g.ellipse(0, 1, halfW + 10, halfD + 6).fill({ color: 0xffd166, alpha: 0.34 });
+    g.ellipse(0, 1, halfW + 10, halfD + 6).stroke({
       width: 2,
       color: 0xf59e0b,
       alpha: 0.9,
     });
   }
 
-  // Box body coordinates (bottom diamond at y = 0, top of body at y = -bodyH)
   const leftX = -halfW;
   const rightX = halfW;
   const frontY = halfD;
-  const backY = -halfD;
 
   // Left body face
   g.poly([
@@ -89,7 +89,6 @@ function drawIsometricGiftBox(
   const lidBottom = -bodyH + 2;
   const lidTop = lidBottom - lidH;
 
-  // Lid left face
   g.poly([
     -lw, lidTop,
     0, lidTop + ld,
@@ -97,7 +96,6 @@ function drawIsometricGiftBox(
     -lw, lidBottom,
   ]).fill(palette.leftColor);
 
-  // Lid right face
   g.poly([
     0, lidTop + ld,
     lw, lidTop,
@@ -105,7 +103,6 @@ function drawIsometricGiftBox(
     0, lidBottom + ld,
   ]).fill(palette.rightColor);
 
-  // Lid top diamond face
   g.poly([
     0, lidTop - ld,
     lw, lidTop,
@@ -136,7 +133,8 @@ function drawIsometricGiftBox(
 }
 
 /**
- * Builds the 32-slot depth-sorted isometric gift container around the Christmas tree.
+ * Builds a depth-sorted isometric gift group anchored around a given zone
+ * (either unchosen gifts near the snowman or placed gifts beneath the tree).
  */
 export function createGiftBoxes(): GiftBoxesScene {
   const container = new Container();
@@ -144,6 +142,8 @@ export function createGiftBoxes(): GiftBoxesScene {
 
   function setGifts(
     gifts: DisplayGiftItem[],
+    anchor: { x: number; y: number },
+    slots: GiftSlotCoordinate[],
     onSelect: (gift: DisplayGiftItem) => void
   ): void {
     const oldChildren = container.removeChildren();
@@ -151,20 +151,19 @@ export function createGiftBoxes(): GiftBoxesScene {
       child.destroy({ children: true });
     }
 
-    const capped = gifts.slice(0, GIFT_SLOTS_32.length);
+    const capped = gifts.slice(0, slots.length);
 
     capped.forEach((gift, idx) => {
-      const slot = GIFT_SLOTS_32[idx];
+      const slot = slots[idx];
       const palette = GIFT_PALETTES[gift.giftStyle] ?? GIFT_PALETTES["crimson-gold"];
       const isOwn = Boolean(gift.isOwnGift);
 
       const giftNode = new Container();
-      const posX = TREE_ANCHOR.x + slot.dx;
-      const posY = TREE_ANCHOR.y + slot.dy;
+      const posX = anchor.x + slot.dx;
+      const posY = anchor.y + slot.dy;
 
       giftNode.position.set(posX, posY);
       giftNode.scale.set(slot.scale);
-      // Depth-sort foreground rows over background rows
       giftNode.zIndex = posY;
 
       const boxGraphic = new Graphics();
