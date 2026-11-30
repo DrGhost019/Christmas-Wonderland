@@ -696,12 +696,12 @@ Anonymous visitor records and wishes follow a documented post-event retention/pu
 - [x] Run initial `"Hello World"` + D1 connectivity deploy test on Cloudflare.
 
 ## Phase 2 — Main Environment (Stage 1)
-- [ ] Create single-palette 2.5D isometric snowy landscape.
-- [ ] Build decorated Christmas tree centerpiece.
-- [ ] Add snowman character with `"Choose a gift box"` sign.
-- [ ] Add 6–8 gift box styles in a 32-slot showcase layout around the tree.
-- [ ] Implement `"Your Wish"` own-gift highlight + `"Shuffle / Explore more gifts"` UI.
-- [ ] Verify responsive composition across desktop, tablet, and mobile viewports.
+- [x] Create single-palette 2.5D isometric snowy landscape.
+- [x] Build decorated Christmas tree centerpiece.
+- [x] Add snowman character with `"Choose a gift box"` sign.
+- [x] Add 6–8 gift box styles in a 32-slot showcase layout around the tree.
+- [x] Implement `"Your Wish"` own-gift highlight + `"Shuffle / Explore more gifts"` UI.
+- [x] Verify responsive composition across desktop, tablet, and mobile viewports.
 
 ## Phase 3 — Day and Night System (Stage 1)
 - [ ] Build `DayNightController` with `Intl.DateTimeFormat` timezone detection.
