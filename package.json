@@ -1,0 +1,35 @@
+{
+  "name": "christmas-wonderland",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One tree, many wishes, one shared Christmas experience.",
+  "scripts": {
+    "dev": "next dev",
+    "dev:worker": "wrangler dev",
+    "build": "next build",
+    "deploy": "npm run build && wrangler deploy",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "lint": "next lint",
+    "db:migrate:local": "wrangler d1 migrations apply christmas-wonderland-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply christmas-wonderland-db --remote"
+  },
+  "dependencies": {
+    "framer-motion": "^14.14.0",
+    "hono": "^4.13.23",
+    "next": "^16.4.6",
+    "pixi.js": "^8.23.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.8.3",
+    "wrangler": "^4.169.1"
+  }
+}

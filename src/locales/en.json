@@ -1,0 +1,40 @@
+{
+  "meta": {
+    "title": "Christmas Wonderland",
+    "description": "One tree, many wishes, one shared Christmas experience."
+  },
+  "enter": {
+    "headline": "Welcome to Christmas Wonderland",
+    "subtitle": "A little world of snow, wishes, and Christmas magic.",
+    "cta": "Enter the Wonderland"
+  },
+  "world": {
+    "snowmanSign": "Choose a gift box",
+    "wishesCounter": "{count} wishes beneath the tree",
+    "shuffleGifts": "Explore more gifts",
+    "yourWishBadge": "Your Wish"
+  },
+  "countdown": {
+    "daytime": "Christmas is getting closer!",
+    "sunset": "The magic is almost here...",
+    "twilight": "A little more Christmas magic...",
+    "nighttime": "The stars are counting down to Christmas!",
+    "celebration": "Merry Christmas!"
+  },
+  "wishForm": {
+    "firstNameLabel": "Your First Name",
+    "firstNameHint": "You don't need to use your full name. Just your first name is enough.",
+    "wishLabel": "Your Christmas Wish",
+    "signAction": "Leave Your Signature",
+    "successMessage": "Your wish is now resting beneath the Christmas tree.",
+    "rejectedMessage": "Please keep your Christmas wish kind and respectful. Some words in your message are not allowed."
+  },
+  "giftReveal": {
+    "heading": "Someone left a little Christmas wish for you...",
+    "raceConflict": "Someone just unwrapped this gift a moment ago! Please choose another one.",
+    "emptyPool": "Every visitor's gift beneath the tree has been unwrapped — here is a special wish from Christmas Wonderland."
+  },
+  "ending": {
+    "message": "The magic may have faded, but the wishes remain."
+  }
+}

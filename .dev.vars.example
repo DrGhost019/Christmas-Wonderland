@@ -1,0 +1,4 @@
+# Cloudflare Worker local secrets (.dev.vars - do NOT commit the real .dev.vars file)
+VISITOR_COOKIE_SECRET=replace-with-a-64-char-random-hex-secret
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+ALLOWED_ORIGIN=http://localhost:8787
