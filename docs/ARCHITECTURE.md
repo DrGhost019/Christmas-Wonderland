@@ -693,7 +693,7 @@ Anonymous visitor records and wishes follow a documented post-event retention/pu
 - [x] Configure Hono Worker (`worker/`) and unified `wrangler.jsonc` (Workers Static Assets + D1 binding).
 - [x] Create `database/schema.sql` and initial D1 migration.
 - [x] Establish project folder structure and environment variables (`.dev.vars` / secrets).
-- [ ] Run initial `"Hello World"` + D1 connectivity deploy test on Cloudflare.
+- [x] Run initial `"Hello World"` + D1 connectivity deploy test on Cloudflare.
 
 ## Phase 2 — Main Environment (Stage 1)
 - [ ] Create single-palette 2.5D isometric snowy landscape.
@@ -880,6 +880,6 @@ Christmas Wonderland should feel like a small Christmas story that visitors can 
 - [x] Finalize architectural decisions and save `docs/ARCHITECTURE.md` + `README.md`.
 - [ ] Prepare visual references and single-palette isometric sprite requirements.
 - [ ] Set up Cloudflare project, D1 database, and Turnstile keys.
-- [ ] Execute Phase 1 foundation scaffold and deploy verification.
+- [x] Execute Phase 1 foundation scaffold and deploy verification.
 
 **Development principle: Build the world first, make it interactive second, connect the shared backend third, and add the final Christmas magic last.**
