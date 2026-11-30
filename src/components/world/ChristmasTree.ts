@@ -9,6 +9,8 @@ export interface TreeLightBulb {
 
 export interface ChristmasTreeScene {
   container: Container;
+  bodyLayer: Container;
+  glowLayer: Container;
   lights: TreeLightBulb[];
   topperStar: Container;
 }
@@ -24,13 +26,17 @@ export function createChristmasTree(): ChristmasTreeScene {
   const container = new Container();
   container.position.set(TREE_ANCHOR.x, TREE_ANCHOR.y);
 
+  const bodyLayer = new Container();
+  const glowLayer = new Container();
+  container.addChild(bodyLayer, glowLayer);
+
   const shadowAndSkirt = new Graphics();
   shadowAndSkirt.ellipse(0, 12, 165, 50).fill({ color: 0xc8d8eb, alpha: 0.72 });
   shadowAndSkirt.ellipse(0, 4, 88, 28).fill(0x9e1b24);
   shadowAndSkirt.ellipse(0, 2, 88, 28).stroke({ width: 4, color: 0xf0c24b });
   shadowAndSkirt.roundRect(-19, -58, 38, 62, 6).fill(0x633f28);
   shadowAndSkirt.roundRect(0, -58, 19, 62, 4).fill(0x4d301e);
-  container.addChild(shadowAndSkirt);
+  bodyLayer.addChild(shadowAndSkirt);
 
   // Five overlapping 2.5D pine tiers from bottom to top
   const tiers = [
@@ -105,7 +111,7 @@ export function createChristmasTree(): ChristmasTreeScene {
       .stroke({ width: 3.5, color: 0xf5c84c, alpha: 0.88, cap: "round" });
   }
 
-  container.addChild(foliage, garlands);
+  bodyLayer.addChild(foliage, garlands);
 
   // Colorful ornaments positioned inside foliage bounds
   const ornaments = new Graphics();
@@ -138,7 +144,7 @@ export function createChristmasTree(): ChristmasTreeScene {
       alpha: 0.65,
     });
   });
-  container.addChild(ornaments);
+  bodyLayer.addChild(ornaments);
 
   // Individual string light bulbs (kept inside tree silhouette)
   const lights: TreeLightBulb[] = [];
@@ -171,7 +177,7 @@ export function createChristmasTree(): ChristmasTreeScene {
     bulb.circle(0, 0, 10).fill({ color: baseColor, alpha: 0.25 });
     bulb.circle(0, 0, 4.2).fill(baseColor);
     bulb.circle(-1, -1, 1.5).fill(0xffffff);
-    container.addChild(bulb);
+    glowLayer.addChild(bulb);
     lights.push({ graphic: bulb, baseColor, phase: idx * 0.7 });
   });
 
@@ -184,7 +190,7 @@ export function createChristmasTree(): ChristmasTreeScene {
   starGraphic.star(0, 0, 5, 22, 10, 0).fill(0xffcf40);
   starGraphic.star(0, 0, 5, 14, 6, 0).fill(0xfff3b0);
   topperStar.addChild(starGraphic);
-  container.addChild(topperStar);
+  glowLayer.addChild(topperStar);
 
-  return { container, lights, topperStar };
+  return { container, bodyLayer, glowLayer, lights, topperStar };
 }

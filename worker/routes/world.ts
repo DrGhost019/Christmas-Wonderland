@@ -41,7 +41,6 @@ worldRoutes.get("/world", async (c) => {
       }
     }
   } catch {
-    // Allow /api/world to respond cleanly before D1 migrations are applied.
     dbConnected = false;
   }
 
@@ -53,5 +52,19 @@ worldRoutes.get("/world", async (c) => {
     approvedWishesCount,
     unopenedGiftsCount,
     dbConnected,
+  });
+});
+
+worldRoutes.get("/countdown", (c) => {
+  const nowMs = Date.now();
+  const targetTimestampMs = EVENT_SCHEDULE_UTC.CELEBRATION_START;
+  const remainingMs = Math.max(0, targetTimestampMs - nowMs);
+
+  return c.json({
+    serverTimeUtc: new Date(nowMs).toISOString(),
+    serverTimeMs: nowMs,
+    targetTimestampMs,
+    remainingMs,
+    eventState: resolveEventState(nowMs),
   });
 });

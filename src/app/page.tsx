@@ -3,19 +3,45 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChristmasWorld } from "@/components/world/ChristmasWorld";
 import type { DisplayGiftItem } from "@/components/world/GiftBoxes";
+import { StarCountdown } from "@/components/world/StarCountdown";
+import { useCountdown } from "@/hooks/useCountdown";
+import { useDayNight } from "@/hooks/useDayNight";
 import {
   GIFT_PALETTES,
   buildPreviewShowcaseGifts,
   buildSnowmanUnchosenGifts,
 } from "@/lib/constants/giftStyles";
 import en from "@/locales/en.json";
-import type { WorldSummaryResponse } from "@/types/world";
+import type { LocalEnvironmentalState, WorldSummaryResponse } from "@/types/world";
+
+const SKY_MODE_OPTIONS: Array<{ label: string; value: LocalEnvironmentalState | null }> = [
+  { label: "Auto", value: null },
+  { label: "Day", value: "DAYTIME" },
+  { label: "Sunset", value: "SUNSET" },
+  { label: "Twilight", value: "TWILIGHT" },
+  { label: "Night", value: "NIGHTTIME" },
+];
 
 export default function HomePage() {
   const [world, setWorld] = useState<WorldSummaryResponse | null>(null);
   const [shuffleOffset, setShuffleOffset] = useState(0);
   const [showOwnGiftPreview, setShowOwnGiftPreview] = useState(true);
   const [selectedGift, setSelectedGift] = useState<DisplayGiftItem | null>(null);
+
+  const {
+    evaluation,
+    animatedPalette,
+    timezone,
+    geoStatus,
+    forcedState,
+    setForcedState,
+    requestGeolocation,
+  } = useDayNight();
+
+  const countdown = useCountdown(
+    world?.serverTimeMs ?? null,
+    world?.celebrationTimestampMs
+  );
 
   useEffect(() => {
     let active = true;
@@ -37,7 +63,6 @@ export default function HomePage() {
     };
   }, []);
 
-  // Unchosen gift boxes resting near the snowman for wish selection
   const unchosenGifts = useMemo<DisplayGiftItem[]>(() => {
     return buildSnowmanUnchosenGifts().map((gift) => ({
       ...gift,
@@ -45,7 +70,6 @@ export default function HomePage() {
     }));
   }, []);
 
-  // Placed gifts resting beneath the Christmas tree (32 non-overlapping slots)
   const treeGifts = useMemo<DisplayGiftItem[]>(() => {
     return buildPreviewShowcaseGifts(shuffleOffset, 32).map((gift, index) => ({
       ...gift,
@@ -65,28 +89,58 @@ export default function HomePage() {
     : null;
 
   return (
-    <main className="relative h-dvh w-screen overflow-hidden bg-[#cfe4f7]">
+    <main className="relative h-dvh w-screen overflow-hidden bg-[#0c1b3a]">
       <ChristmasWorld
         unchosenGifts={unchosenGifts}
         treeGifts={treeGifts}
+        palette={animatedPalette}
+        sunProgress={evaluation.sunProgress}
+        moonProgress={evaluation.moonProgress}
         onSelectGift={(gift) => setSelectedGift(gift)}
       />
 
-      {/* Top responsive HUD */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-10 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-6">
-        <div className="pointer-events-auto rounded-2xl border border-slate-900/10 bg-slate-950/65 px-4 py-2.5 text-white shadow-lg backdrop-blur-md">
-          <h1 className="text-base font-bold tracking-tight sm:text-lg">
+      {/* Top responsive HUD + Adaptive Sky Countdown */}
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2.5 p-3 sm:p-5 md:flex-nowrap">
+        <div className="pointer-events-auto order-1 rounded-2xl border border-white/15 bg-slate-950/65 px-3.5 py-2 text-white shadow-lg backdrop-blur-md sm:px-4">
+          <h1 className="text-sm font-bold tracking-tight sm:text-base">
             {en.meta.title}
           </h1>
-          <p className="text-xs text-amber-200/90">{wishesCounterLabel}</p>
+          <p className="text-[11px] text-amber-200/90 sm:text-xs">{wishesCounterLabel}</p>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-slate-900/10 bg-slate-950/65 px-3.5 py-1.5 text-xs font-medium text-slate-100 shadow-lg backdrop-blur-md">
-          <span
-            className="inline-block h-2 w-2 rounded-full bg-emerald-400"
-            aria-hidden="true"
+        <div className="order-3 flex w-full justify-center md:order-2 md:w-auto">
+          <StarCountdown
+            environmentalState={evaluation.state}
+            countdown={countdown}
+            isCelebration={world?.eventState === "CHRISTMAS_CELEBRATION"}
           />
-          <span>{world ? world.eventState : "PREVIEW"}</span>
+        </div>
+
+        <div className="pointer-events-auto order-2 flex flex-wrap items-center justify-end gap-2 md:order-3">
+          {/* Optional geolocation button for exact local sunrise/sunset */}
+          <button
+            type="button"
+            onClick={requestGeolocation}
+            disabled={geoStatus === "requesting" || geoStatus === "granted"}
+            className="rounded-full border border-white/15 bg-slate-950/65 px-3 py-1.5 text-[11px] font-medium text-slate-200 shadow-lg backdrop-blur-md transition hover:bg-slate-900/85 disabled:opacity-75"
+            title={`Detected timezone: ${timezone}`}
+          >
+            {geoStatus === "granted"
+              ? `Solar Sync (${timezone})`
+              : geoStatus === "requesting"
+                ? "Locating..."
+                : geoStatus === "fallback"
+                  ? `Local Clock (${timezone})`
+                  : `Local Sky (${timezone}) · Exact Sun`}
+          </button>
+
+          <div className="flex items-center gap-2 rounded-full border border-white/15 bg-slate-950/65 px-3.5 py-1.5 text-xs font-medium text-slate-100 shadow-lg backdrop-blur-md">
+            <span
+              className="inline-block h-2 w-2 rounded-full bg-emerald-400"
+              aria-hidden="true"
+            />
+            <span>{world ? world.eventState : "PREVIEW"}</span>
+          </div>
         </div>
       </header>
 
@@ -119,15 +173,15 @@ export default function HomePage() {
         </div>
       ) : null}
 
-      {/* Bottom showcase controls */}
-      <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-center gap-2.5 p-4 sm:p-6">
+      {/* Bottom showcase & Day/Night preview controls */}
+      <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-center gap-2 p-4 sm:p-6">
         <button
           type="button"
           onClick={() => {
             setSelectedGift(null);
             setShuffleOffset((prev) => prev + 1);
           }}
-          className="pointer-events-auto rounded-full border border-white/20 bg-slate-950/70 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition hover:bg-slate-900/90 focus-visible:outline-2 focus-visible:outline-amber-300 sm:text-sm"
+          className="pointer-events-auto rounded-full border border-white/20 bg-slate-950/70 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition hover:bg-slate-900/90 focus-visible:outline-2 focus-visible:outline-amber-300"
         >
           {en.world.shuffleGifts}
         </button>
@@ -136,10 +190,36 @@ export default function HomePage() {
           type="button"
           onClick={() => setShowOwnGiftPreview((prev) => !prev)}
           aria-pressed={showOwnGiftPreview}
-          className="pointer-events-auto rounded-full border border-amber-300/35 bg-amber-950/70 px-4 py-2 text-xs font-semibold text-amber-100 shadow-lg backdrop-blur-md transition hover:bg-amber-900/85 focus-visible:outline-2 focus-visible:outline-amber-300 sm:text-sm"
+          className="pointer-events-auto rounded-full border border-amber-300/35 bg-amber-950/70 px-4 py-2 text-xs font-semibold text-amber-100 shadow-lg backdrop-blur-md transition hover:bg-amber-900/85 focus-visible:outline-2 focus-visible:outline-amber-300"
         >
           {showOwnGiftPreview ? "Hide Your Wish Badge" : "Show Your Wish Badge"}
         </button>
+
+        {/* Live Sky State Tester (Auto = visitor's local time) */}
+        <div
+          className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/15 bg-slate-950/70 p-1 shadow-lg backdrop-blur-md"
+          role="group"
+          aria-label="Sky environment preview"
+        >
+          {SKY_MODE_OPTIONS.map((opt) => {
+            const active = forcedState === opt.value;
+            return (
+              <button
+                key={opt.label}
+                type="button"
+                onClick={() => setForcedState(opt.value)}
+                aria-pressed={active}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  active
+                    ? "bg-amber-400 text-slate-950"
+                    : "text-slate-200 hover:bg-white/10"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
       </footer>
     </main>
   );

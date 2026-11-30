@@ -6,7 +6,12 @@ import {
   GIFT_SLOTS_32,
   SNOWMAN_UNCHOSEN_SLOTS,
 } from "@/lib/constants/giftStyles";
+import type { DayNightPalette } from "@/lib/utils/solarTimes";
 import { createChristmasTree } from "./ChristmasTree";
+import {
+  createDayNightController,
+  type DayNightPixiController,
+} from "./DayNightController";
 import { createGiftBoxes, type DisplayGiftItem } from "./GiftBoxes";
 import {
   SNOWMAN_ANCHOR,
@@ -19,29 +24,37 @@ import { createSnowyLandscape } from "./SnowyLandscape";
 export interface ChristmasWorldProps {
   unchosenGifts: DisplayGiftItem[];
   treeGifts: DisplayGiftItem[];
+  palette: DayNightPalette;
+  sunProgress: number;
+  moonProgress: number;
   onSelectGift: (gift: DisplayGiftItem) => void;
 }
 
 /**
- * Full-viewport 2.5D PixiJS isometric diorama:
- * - Left clearing: Friendly snowman + unchosen gift boxes
- * - Right-center clearing: Decorated Christmas tree + submitted wish gifts
+ * Full-viewport 2.5D PixiJS isometric diorama with integrated DayNightController.
  */
 export function ChristmasWorld({
   unchosenGifts,
   treeGifts,
+  palette,
+  sunProgress,
+  moonProgress,
   onSelectGift,
 }: ChristmasWorldProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const snowmanGiftsRef = useRef<ReturnType<typeof createGiftBoxes> | null>(null);
   const treeGiftsRef = useRef<ReturnType<typeof createGiftBoxes> | null>(null);
+  const dayNightRef = useRef<DayNightPixiController | null>(null);
+
   const onSelectGiftRef = useRef(onSelectGift);
   const unchosenGiftsRef = useRef(unchosenGifts);
   const treeGiftsStateRef = useRef(treeGifts);
+  const visualsRef = useRef({ palette, sunProgress, moonProgress });
 
   onSelectGiftRef.current = onSelectGift;
   unchosenGiftsRef.current = unchosenGifts;
   treeGiftsStateRef.current = treeGifts;
+  visualsRef.current = { palette, sunProgress, moonProgress };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -55,7 +68,7 @@ export function ChristmasWorld({
       await app.init({
         resizeTo: host,
         antialias: true,
-        backgroundColor: 0xcfe4f7,
+        backgroundColor: 0x0c1b3a,
         resolution: Math.min(window.devicePixelRatio || 1, 2),
         autoDensity: true,
       });
@@ -73,6 +86,7 @@ export function ChristmasWorld({
 
       const sceneRoot = new Container();
       const landscape = createSnowyLandscape();
+      const skyDecorContainer = new Container();
       const tree = createChristmasTree();
       const snowman = createSnowman();
       const snowmanGiftGroup = createGiftBoxes();
@@ -80,6 +94,10 @@ export function ChristmasWorld({
 
       snowmanGiftsRef.current = snowmanGiftGroup;
       treeGiftsRef.current = treeGiftGroup;
+
+      // Insert sky decor between skyBackdrop and worldLayer so sun/moon/stars sit behind mountains
+      landscape.container.removeChild(landscape.worldLayer);
+      landscape.container.addChild(skyDecorContainer, landscape.worldLayer);
 
       sceneRoot.addChild(
         landscape.container,
@@ -89,6 +107,26 @@ export function ChristmasWorld({
         treeGiftGroup.container
       );
       app.stage.addChild(sceneRoot);
+
+      const dayNight = createDayNightController({
+        skyBackdrop: landscape.skyBackdrop,
+        skyDecorContainer,
+        litContainers: [
+          landscape.worldLayer,
+          tree.bodyLayer,
+          snowman.container,
+          snowmanGiftGroup.container,
+          treeGiftGroup.container,
+        ],
+        tree,
+      });
+      dayNightRef.current = dayNight;
+
+      dayNight.applyVisuals(
+        visualsRef.current.palette,
+        visualsRef.current.sunProgress,
+        visualsRef.current.moonProgress
+      );
 
       snowmanGiftGroup.setGifts(
         unchosenGiftsRef.current,
@@ -123,6 +161,7 @@ export function ChristmasWorld({
         elapsed += ticker.deltaMS * 0.001;
         const starPulse = 1 + Math.sin(elapsed * 2.2) * 0.05;
         tree.topperStar.scale.set(starPulse);
+        dayNight.stepAmbientSky(elapsed);
       });
     };
 
@@ -132,12 +171,17 @@ export function ChristmasWorld({
       destroyed = true;
       snowmanGiftsRef.current = null;
       treeGiftsRef.current = null;
+      dayNightRef.current = null;
       resizeObserver?.disconnect();
       if (app.renderer) {
         app.destroy(true, { children: true });
       }
     };
   }, []);
+
+  useEffect(() => {
+    dayNightRef.current?.applyVisuals(palette, sunProgress, moonProgress);
+  }, [palette, sunProgress, moonProgress]);
 
   useEffect(() => {
     snowmanGiftsRef.current?.setGifts(

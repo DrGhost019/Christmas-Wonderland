@@ -704,12 +704,12 @@ Anonymous visitor records and wishes follow a documented post-event retention/pu
 - [x] Verify responsive composition across desktop, tablet, and mobile viewports.
 
 ## Phase 3 — Day and Night System (Stage 1)
-- [ ] Build `DayNightController` with `Intl.DateTimeFormat` timezone detection.
-- [ ] Implement optional browser geolocation + graceful local-clock fallback.
-- [ ] Calculate sunrise/sunset when coordinates are available.
-- [ ] Implement Daytime, Sunset, Twilight, and Nighttime palettes via PixiJS `ColorMatrixFilter`, dynamic sky gradient, and additive lights.
-- [ ] Implement smooth continuous transitions between all four states.
-- [ ] Adapt countdown sky presentation to the active local environmental state.
+- [x] Build `DayNightController` with `Intl.DateTimeFormat` timezone detection.
+- [x] Implement optional browser geolocation + graceful local-clock fallback.
+- [x] Calculate sunrise/sunset when coordinates are available.
+- [x] Implement Daytime, Sunset, Twilight, and Nighttime palettes via PixiJS `ColorMatrixFilter`, dynamic sky gradient, and additive lights.
+- [x] Implement smooth continuous transitions between all four states.
+- [x] Adapt countdown sky presentation to the active local environmental state.
 
 ## Phase 4 — Environmental Animations & Audio (Stage 1)
 - [ ] Implement multi-layer snowfall particles with adaptive counts.
