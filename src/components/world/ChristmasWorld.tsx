@@ -1,12 +1,15 @@
 "use client";
 
-import { Application, Container } from "pixi.js";
+import { Application, Container, Graphics } from "pixi.js";
 import { useEffect, useRef } from "react";
 import {
+  GIFT_PALETTES,
   GIFT_SLOTS_32,
+  GIFT_STYLE_IDS,
   SNOWMAN_UNCHOSEN_SLOTS,
 } from "@/lib/constants/giftStyles";
 import type { DayNightPalette } from "@/lib/utils/solarTimes";
+import type { GiftStyleId } from "@/types/gift";
 import type { LocalEnvironmentalState } from "@/types/world";
 import { createAuroraBorealis } from "./AuroraBorealis";
 import { createChristmasTree } from "./ChristmasTree";
@@ -14,7 +17,11 @@ import {
   createDayNightController,
   type DayNightPixiController,
 } from "./DayNightController";
-import { createGiftBoxes, type DisplayGiftItem } from "./GiftBoxes";
+import {
+  createGiftBoxes,
+  drawIsometricGiftBox,
+  type DisplayGiftItem,
+} from "./GiftBoxes";
 import {
   SNOWMAN_ANCHOR,
   TREE_ANCHOR,
@@ -26,6 +33,12 @@ import { createSnowfall } from "./Snowfall";
 import { createSnowman } from "./Snowman";
 import { createSnowyLandscape } from "./SnowyLandscape";
 
+export interface FlyingGiftFlight {
+  giftStyle: GiftStyleId;
+  targetSlotIndex: number;
+  nonce: number;
+}
+
 export interface ChristmasWorldProps {
   unchosenGifts: DisplayGiftItem[];
   treeGifts: DisplayGiftItem[];
@@ -33,6 +46,7 @@ export interface ChristmasWorldProps {
   environmentalState: LocalEnvironmentalState;
   sunProgress: number;
   moonProgress: number;
+  flyingGift?: FlyingGiftFlight | null;
   onSelectGift: (gift: DisplayGiftItem) => void;
 }
 
@@ -48,12 +62,24 @@ export function ChristmasWorld({
   environmentalState,
   sunProgress,
   moonProgress,
+  flyingGift = null,
   onSelectGift,
 }: ChristmasWorldProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const snowmanGiftsRef = useRef<ReturnType<typeof createGiftBoxes> | null>(null);
   const treeGiftsRef = useRef<ReturnType<typeof createGiftBoxes> | null>(null);
   const dayNightRef = useRef<DayNightPixiController | null>(null);
+  const flightLayerRef = useRef<Container | null>(null);
+  const activeFlightRef = useRef<{
+    node: Container;
+    trail: Graphics;
+    startX: number;
+    startY: number;
+    endX: number;
+    endY: number;
+    elapsed: number;
+    duration: number;
+  } | null>(null);
 
   const onSelectGiftRef = useRef(onSelectGift);
   const unchosenGiftsRef = useRef(unchosenGifts);
@@ -135,6 +161,7 @@ export function ChristmasWorld({
       const snowman = createSnowman();
       const snowmanGiftGroup = createGiftBoxes();
       const treeGiftGroup = createGiftBoxes();
+      const flightLayer = new Container();
 
       const aurora = createAuroraBorealis();
       const shootingStars = createShootingStars();
@@ -144,6 +171,7 @@ export function ChristmasWorld({
 
       snowmanGiftsRef.current = snowmanGiftGroup;
       treeGiftsRef.current = treeGiftGroup;
+      flightLayerRef.current = flightLayer;
 
       // Sky layers sit behind distant mountain ridges
       landscape.container.removeChild(landscape.worldLayer);
@@ -159,6 +187,7 @@ export function ChristmasWorld({
         snowman.container,
         snowmanGiftGroup.container,
         treeGiftGroup.container,
+        flightLayer,
         snowfall.container
       );
       app.stage.addChild(sceneRoot);
@@ -236,6 +265,42 @@ export function ChristmasWorld({
         santaSleigh.update(deltaSec, elapsed, envState, reducedMotion);
         snowman.updateIdleAndBlink(elapsed, envState, reducedMotion);
         snowfall.update(deltaSec, elapsed, reducedMotion);
+
+        // Animate wish gift gliding in an arc from the snowman clearing to the tree
+        const flight = activeFlightRef.current;
+        if (flight) {
+          flight.elapsed += deltaSec;
+          const rawT = Math.min(1, flight.elapsed / flight.duration);
+          const eased = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+          const x = flight.startX + (flight.endX - flight.startX) * eased;
+          const y =
+            flight.startY +
+            (flight.endY - flight.startY) * eased -
+            Math.sin(rawT * Math.PI) * 155;
+
+          flight.node.position.set(x, y);
+          flight.node.scale.set(0.95 + Math.sin(rawT * Math.PI) * 0.25);
+          flight.node.rotation = Math.sin(rawT * Math.PI * 2) * 0.08;
+
+          flight.trail.clear();
+          for (let i = 1; i <= 6; i++) {
+            const backT = Math.max(0, rawT - i * 0.035);
+            const bx = flight.startX + (flight.endX - flight.startX) * backT;
+            const by =
+              flight.startY +
+              (flight.endY - flight.startY) * backT -
+              Math.sin(backT * Math.PI) * 155;
+            flight.trail
+              .circle(bx, by - 12, Math.max(1.2, 4.5 - i * 0.5))
+              .fill({ color: 0xfde68a, alpha: (1 - i / 7) * (1 - rawT * 0.4) });
+          }
+
+          if (rawT >= 1) {
+            flight.node.destroy({ children: true });
+            flight.trail.destroy();
+            activeFlightRef.current = null;
+          }
+        }
       });
     };
 
@@ -246,6 +311,8 @@ export function ChristmasWorld({
       snowmanGiftsRef.current = null;
       treeGiftsRef.current = null;
       dayNightRef.current = null;
+      flightLayerRef.current = null;
+      activeFlightRef.current = null;
       resizeObserver?.disconnect();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       motionMedia?.removeEventListener("change", handleMotionChange);
@@ -276,6 +343,54 @@ export function ChristmasWorld({
       (gift) => onSelectGiftRef.current(gift)
     );
   }, [treeGifts]);
+
+  useEffect(() => {
+    if (!flyingGift || !flightLayerRef.current) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const layer = flightLayerRef.current;
+    const old = layer.removeChildren();
+    for (const c of old) c.destroy({ children: true });
+
+    const startSlotIdx = Math.max(0, GIFT_STYLE_IDS.indexOf(flyingGift.giftStyle));
+    const startSlot =
+      SNOWMAN_UNCHOSEN_SLOTS[startSlotIdx % SNOWMAN_UNCHOSEN_SLOTS.length];
+    const endSlot =
+      GIFT_SLOTS_32[flyingGift.targetSlotIndex % GIFT_SLOTS_32.length];
+
+    const startX = SNOWMAN_ANCHOR.x + startSlot.dx;
+    const startY = SNOWMAN_ANCHOR.y + startSlot.dy;
+    const endX = TREE_ANCHOR.x + endSlot.dx;
+    const endY = TREE_ANCHOR.y + endSlot.dy;
+
+    const palette =
+      GIFT_PALETTES[flyingGift.giftStyle] ?? GIFT_PALETTES["crimson-gold"];
+    const trail = new Graphics();
+    trail.blendMode = "add";
+
+    const node = new Container();
+    const box = new Graphics();
+    drawIsometricGiftBox(box, palette, true);
+    node.addChild(box);
+    node.position.set(startX, startY);
+
+    layer.addChild(trail, node);
+    activeFlightRef.current = {
+      node,
+      trail,
+      startX,
+      startY,
+      endX,
+      endY,
+      elapsed: 0,
+      duration: 1.15,
+    };
+  }, [flyingGift]);
 
   return (
     <div

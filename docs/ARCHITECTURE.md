@@ -721,12 +721,12 @@ Anonymous visitor records and wishes follow a documented post-event retention/pu
 - [x] Add hidden-tab pause and `prefers-reduced-motion` support.
 
 ## Phase 5 — Wish Form & Moderation (Stage 1)
-- [ ] Build parchment-style `WishPaper` modal with Framer Motion.
-- [ ] Add `display_name` (`2–30` chars) and `wish_text` (`5–350` chars) validation.
-- [ ] Build `normalizeText.ts` (Persian/Arabic unification, ZWNJ/tatweel/separator stripping, leetspeak, repetition collapse).
-- [ ] Build `detectProfanity.ts` with word-boundary matching against `persian-profanity.json`, `english-profanity.json`, and `finglish-profanity.json`.
-- [ ] Build animated `"Leave Your Signature"` interaction and gift-to-tree placement animation.
-- [ ] Integrate Cloudflare Turnstile widget into wish submission.
+- [x] Build parchment-style `WishPaper` modal with Framer Motion.
+- [x] Add `display_name` (`2–30` chars) and `wish_text` (`5–350` chars) validation.
+- [x] Build `normalizeText.ts` (Persian/Arabic unification, ZWNJ/tatweel/separator stripping, leetspeak, repetition collapse).
+- [x] Build `detectProfanity.ts` with word-boundary matching against `persian-profanity.json`, `english-profanity.json`, and `finglish-profanity.json`.
+- [x] Build animated `"Leave Your Signature"` interaction and gift-to-tree placement animation.
+- [x] Integrate Cloudflare Turnstile widget into wish submission.
 
 ## Phase 6 — Backend, Security & Wish Persistence (Stage 1)
 - [ ] Implement HMAC-SHA256 signed `HttpOnly` visitor cookie middleware + `/api/visitor`.

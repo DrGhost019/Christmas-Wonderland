@@ -25,7 +25,7 @@ export interface GiftBoxesScene {
 /**
  * Draws a crisp 2.5D isometric wrapped gift box anchored at the bottom center (0, 0).
  */
-function drawIsometricGiftBox(
+export function drawIsometricGiftBox(
   g: Graphics,
   palette: GiftPalette,
   isOwnGift: boolean

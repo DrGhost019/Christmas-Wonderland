@@ -3,7 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { EnterScreen } from "@/components/ui/EnterScreen";
 import { MusicControls } from "@/components/ui/MusicControls";
-import { ChristmasWorld } from "@/components/world/ChristmasWorld";
+import { WishPaper, type WishSubmitResponse } from "@/components/ui/WishPaper";
+import {
+  ChristmasWorld,
+  type FlyingGiftFlight,
+} from "@/components/world/ChristmasWorld";
 import type { DisplayGiftItem } from "@/components/world/GiftBoxes";
 import { StarCountdown } from "@/components/world/StarCountdown";
 import { useCountdown } from "@/hooks/useCountdown";
@@ -15,6 +19,7 @@ import {
   buildSnowmanUnchosenGifts,
 } from "@/lib/constants/giftStyles";
 import en from "@/locales/en.json";
+import type { GiftStyleId } from "@/types/gift";
 import type { LocalEnvironmentalState, WorldSummaryResponse } from "@/types/world";
 
 const SKY_MODE_OPTIONS: Array<{ label: string; value: LocalEnvironmentalState | null }> = [
@@ -90,6 +95,11 @@ export default function HomePage() {
   const [showOwnGiftPreview, setShowOwnGiftPreview] = useState(true);
   const [selectedGift, setSelectedGift] = useState<DisplayGiftItem | null>(null);
 
+  const [wishPaperStyle, setWishPaperStyle] = useState<GiftStyleId | null>(null);
+  const [submittedOwnStyle, setSubmittedOwnStyle] = useState<GiftStyleId | null>(null);
+  const [flyingGift, setFlyingGift] = useState<FlyingGiftFlight | null>(null);
+  const [confirmationToast, setConfirmationToast] = useState<string | null>(null);
+
   const {
     evaluation,
     animatedPalette,
@@ -141,12 +151,16 @@ export default function HomePage() {
   }, []);
 
   const treeGifts = useMemo<DisplayGiftItem[]>(() => {
-    return buildPreviewShowcaseGifts(shuffleOffset, 32).map((gift, index) => ({
-      ...gift,
-      zone: "tree-placed",
-      isOwnGift: showOwnGiftPreview && index === 10,
-    }));
-  }, [shuffleOffset, showOwnGiftPreview]);
+    return buildPreviewShowcaseGifts(shuffleOffset, 32).map((gift, index) => {
+      const isOwn = (showOwnGiftPreview || Boolean(submittedOwnStyle)) && index === 10;
+      return {
+        ...gift,
+        giftStyle: isOwn && submittedOwnStyle ? submittedOwnStyle : gift.giftStyle,
+        zone: "tree-placed",
+        isOwnGift: isOwn,
+      };
+    });
+  }, [shuffleOffset, showOwnGiftPreview, submittedOwnStyle]);
 
   const displayedWishCount = world?.approvedWishesCount ?? 0;
   const wishesCounterLabel = en.world.wishesCounter.replace(
@@ -160,9 +174,59 @@ export default function HomePage() {
   const hudTheme = HUD_THEMES[evaluation.state];
 
   const handleEnterWonderland = () => {
-    // Synchronous call inside click event unlocks audio on iOS Safari & mobile
     music.unlockAndPlay();
     setHasEntered(true);
+  };
+
+  const handleSelectGift = (gift: DisplayGiftItem) => {
+    if (gift.zone === "snowman-unchosen") {
+      setSelectedGift(null);
+      setWishPaperStyle(gift.giftStyle);
+      return;
+    }
+    setSelectedGift(gift);
+  };
+
+  const handleSubmitWish = async (payload: {
+    displayName: string;
+    wishText: string;
+    giftStyle: GiftStyleId;
+    turnstileToken: string;
+  }): Promise<WishSubmitResponse> => {
+    // Phase 6 will wire POST /api/wishes for live D1 persistence during PRE_CHRISTMAS
+    if (countdown.liveEventState === "PRE_CHRISTMAS") {
+      try {
+        const res = await fetch("/api/wishes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (res.status !== 404) {
+          const data = (await res.json()) as { error?: string };
+          if (!res.ok) {
+            return { ok: false, errorMessage: data.error };
+          }
+        }
+      } catch {
+        // Fallback smoothly until Phase 6 route is deployed
+      }
+    }
+
+    setSubmittedOwnStyle(payload.giftStyle);
+    setShowOwnGiftPreview(true);
+    setFlyingGift({
+      giftStyle: payload.giftStyle,
+      targetSlotIndex: 10,
+      nonce: Date.now(),
+    });
+    window.setTimeout(() => {
+      setConfirmationToast(en.wishForm.successMessage);
+    }, 1100);
+    window.setTimeout(() => {
+      setConfirmationToast(null);
+    }, 6500);
+
+    return { ok: true };
   };
 
   return (
@@ -174,10 +238,19 @@ export default function HomePage() {
         environmentalState={evaluation.state}
         sunProgress={animatedSunProgress}
         moonProgress={animatedMoonProgress}
-        onSelectGift={(gift) => setSelectedGift(gift)}
+        flyingGift={flyingGift}
+        onSelectGift={handleSelectGift}
       />
 
       <EnterScreen visible={!hasEntered} onEnter={handleEnterWonderland} />
+
+      <WishPaper
+        open={Boolean(wishPaperStyle)}
+        giftStyle={wishPaperStyle}
+        isPreviewLockedNotice={countdown.liveEventState === "CLOSED"}
+        onClose={() => setWishPaperStyle(null)}
+        onSubmitWish={handleSubmitWish}
+      />
 
       {/* Top responsive HUD + Adaptive Sky Countdown */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2.5 p-3 sm:p-5 md:flex-nowrap">
@@ -229,8 +302,17 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Selected gift feedback pill */}
-      {selectedGift && selectedPalette ? (
+      {/* Wish placement confirmation toast */}
+      {confirmationToast ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-30 flex justify-center px-4">
+          <div className="pointer-events-auto rounded-2xl border border-amber-300/45 bg-slate-950/85 px-5 py-3 text-center text-sm font-medium text-amber-100 shadow-2xl backdrop-blur-md">
+            {confirmationToast}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Selected tree gift feedback pill */}
+      {selectedGift && selectedPalette && !confirmationToast ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 flex justify-center px-4 sm:bottom-24">
           <div className="pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl border border-amber-200/35 bg-slate-950/85 px-4 py-3 text-sm text-white shadow-xl backdrop-blur-md">
             <div className="flex-1">
@@ -242,9 +324,7 @@ export default function HomePage() {
               <p className="mt-0.5 text-xs text-slate-200">
                 {selectedGift.isOwnGift
                   ? "This gift belongs to your wish and rests safely beneath the tree."
-                  : selectedGift.zone === "snowman-unchosen"
-                    ? "Unchosen gift selected near the snowman — wish parchment will open here in Phase 5."
-                    : "Placed gift beneath the tree — gift unwrapping will connect here in Phase 7."}
+                  : "Placed gift beneath the tree — gift unwrapping opens December 26."}
               </p>
             </div>
             <button

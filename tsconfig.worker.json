@@ -13,5 +13,10 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["worker/**/*.ts", "src/lib/constants/**/*.ts"]
+  "include": [
+    "worker/**/*.ts",
+    "src/lib/constants/**/*.ts",
+    "src/lib/moderation/**/*.ts",
+    "src/lib/validation/**/*.ts"
+  ]
 }
