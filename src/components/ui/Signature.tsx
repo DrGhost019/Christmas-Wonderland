@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { getWishTypographyProps } from "@/lib/utils/scriptDirection";
 import en from "@/locales/en.json";
 
 export interface SignatureProps {
@@ -23,6 +24,7 @@ export function Signature({
   onSign,
 }: SignatureProps) {
   const displaySignature = signerName.trim() || "A Kind Friend";
+  const sigTypography = getWishTypographyProps(displaySignature);
 
   return (
     <div className="pt-2">
@@ -103,10 +105,11 @@ export function Signature({
                 </svg>
 
                 <motion.span
+                  dir={sigTypography.dir}
                   initial={{ opacity: 0, x: -6 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.45, duration: 0.55 }}
-                  className="font-signature -ms-6 pb-2 text-2xl text-[#2c1608] sm:text-3xl"
+                  className={`-ms-6 pb-2 text-2xl text-[#2c1608] sm:text-3xl ${sigTypography.fontClass}`}
                 >
                   {displaySignature}
                 </motion.span>

@@ -4,6 +4,22 @@
   color-scheme: dark;
 }
 
+@font-face {
+  font-family: "ModuleyScript";
+  src: url("/fonts/Moduley%20-%20Personal%20Use.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DimaShekasteh";
+  src: url("/fonts/Dima%20Shekasteh.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 html,
 body {
   min-height: 100%;
@@ -19,6 +35,20 @@ body {
 
 .font-signature {
   font-family: var(--font-signature), "Brush Script MT", cursive;
+}
+
+/* Handwritten fonts scoped strictly to visitor wish text, names & signatures */
+.font-wish-en {
+  font-family: "ModuleyScript", "DimaShekasteh", var(--font-parchment), serif;
+}
+
+.font-wish-fa {
+  font-family: "DimaShekasteh", "ModuleyScript", Georgia, serif;
+}
+
+.font-wish-en::placeholder,
+.font-wish-fa::placeholder {
+  font-family: var(--font-parchment), Georgia, serif;
 }
 
 .parchment-grain {

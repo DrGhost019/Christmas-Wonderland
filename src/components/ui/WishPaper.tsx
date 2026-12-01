@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { WISH_LIMITS } from "@/lib/constants/eventSchedule";
 import { GIFT_PALETTES } from "@/lib/constants/giftStyles";
 import { moderateWishInput } from "@/lib/moderation/detectProfanity";
+import { getWishTypographyProps } from "@/lib/utils/scriptDirection";
 import { validateWishFields } from "@/lib/validation/wishValidation";
 import en from "@/locales/en.json";
 import type { GiftStyleId } from "@/types/gift";
@@ -104,6 +105,8 @@ export function WishPaper({
   }, [open, giftStyle]);
 
   const palette = giftStyle ? GIFT_PALETTES[giftStyle] : null;
+  const nameTypography = getWishTypographyProps(displayName);
+  const wishTypography = getWishTypographyProps(wishText);
 
   const moderationCheck = useMemo(() => {
     if (!displayName.trim() && !wishText.trim()) {
@@ -272,6 +275,7 @@ export function WishPaper({
                 <input
                   id="wish-first-name"
                   type="text"
+                  dir={displayName ? nameTypography.dir : "ltr"}
                   maxLength={WISH_LIMITS.NAME_MAX}
                   value={displayName}
                   onChange={(e) => {
@@ -279,7 +283,9 @@ export function WishPaper({
                     setErrorMessage(null);
                   }}
                   placeholder="e.g. Sara or Daniel"
-                  className="mt-1 w-full border-b-2 border-amber-900/30 bg-amber-50/30 px-2.5 py-2 font-parchment text-base font-semibold text-[#231206] placeholder:italic placeholder:text-amber-900/40 focus:border-amber-800 focus:bg-amber-50/50 focus:outline-none"
+                  className={`mt-1 w-full border-b-2 border-amber-900/30 bg-amber-50/30 px-2.5 py-1.5 text-xl text-[#231206] placeholder:text-sm placeholder:italic placeholder:text-amber-900/40 focus:border-amber-800 focus:bg-amber-50/50 focus:outline-none ${
+                    displayName ? nameTypography.fontClass : "font-parchment"
+                  }`}
                 />
                 <p className="mt-1 text-[11px] italic text-amber-900/75">
                   {en.wishForm.firstNameHint}
@@ -301,6 +307,7 @@ export function WishPaper({
                 <textarea
                   id="wish-message"
                   rows={4}
+                  dir={wishText ? wishTypography.dir : "ltr"}
                   maxLength={WISH_LIMITS.WISH_MAX}
                   value={wishText}
                   onChange={(e) => {
@@ -310,10 +317,12 @@ export function WishPaper({
                   placeholder="Write a warm, kind wish to rest beneath the Christmas tree..."
                   style={{
                     backgroundImage:
-                      "repeating-linear-gradient(transparent, transparent 27px, rgba(120, 68, 20, 0.14) 28px)",
-                    lineHeight: "28px",
+                      "repeating-linear-gradient(transparent, transparent 31px, rgba(120, 68, 20, 0.14) 32px)",
+                    lineHeight: "32px",
                   }}
-                  className="mt-1 w-full resize-none rounded-md border border-amber-900/20 bg-amber-50/25 px-3 py-1 font-parchment text-base font-medium text-[#231206] placeholder:italic placeholder:text-amber-900/40 focus:border-amber-800 focus:bg-amber-50/45 focus:outline-none"
+                  className={`mt-1 w-full resize-none rounded-md border border-amber-900/20 bg-amber-50/25 px-3 py-1 text-xl text-[#231206] placeholder:text-base placeholder:italic placeholder:text-amber-900/40 focus:border-amber-800 focus:bg-amber-50/45 focus:outline-none ${
+                    wishText ? wishTypography.fontClass : "font-parchment"
+                  }`}
                 />
               </div>
 
