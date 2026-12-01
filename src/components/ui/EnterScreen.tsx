@@ -76,7 +76,7 @@ export function EnterScreen({ visible, onEnter }: EnterScreenProps) {
             </button>
 
             <p className="mt-4 text-[11px] text-slate-400">
-              Background Christmas music will begin softly — you can pause or mute anytime.
+              Tune in to the live shared Christmas radio stream — pause or mute anytime.
             </p>
           </motion.div>
         </motion.div>

@@ -4,13 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AMBIENT_TRACKS,
   CELEBRATION_TRACKS,
+  getLiveStreamPosition,
   type AudioTrackItem,
 } from "@/lib/constants/audioTracks";
 
 export interface UseMusicResult {
-  tracks: AudioTrackItem[];
   currentTrack: AudioTrackItem;
-  trackIndex: number;
   isPlaying: boolean;
   isMuted: boolean;
   volume: number;
@@ -18,22 +17,38 @@ export interface UseMusicResult {
   togglePlay: () => void;
   toggleMute: () => void;
   setVolume: (value: number) => void;
-  nextTrack: () => void;
-  prevTrack: () => void;
-  selectTrack: (index: number) => void;
 }
 
 /**
- * Manages Christmas Wonderland background music with synchronous iOS/Safari
- * audio unlock on user entry and strict respect for intentional user pause.
+ * Global synchronized live-stream Christmas music hook.
+ * Every visitor hears the exact same track & timestamp based on server-calibrated UTC.
+ * Pausing or muting never pauses the underlying global stream: resuming always
+ * snaps right back to the live broadcast position.
  */
-export function useMusic(isCelebration = false): UseMusicResult {
+export function useMusic(
+  isCelebration = false,
+  serverTimeMs: number | null = null
+): UseMusicResult {
   const tracks = useMemo(
     () => (isCelebration ? CELEBRATION_TRACKS : AMBIENT_TRACKS),
     [isCelebration]
   );
 
-  const [trackIndex, setTrackIndex] = useState(0);
+  const clockOffsetRef = useRef(0);
+  useEffect(() => {
+    if (serverTimeMs !== null) {
+      clockOffsetRef.current = serverTimeMs - Date.now();
+    }
+  }, [serverTimeMs]);
+
+  const getCalibratedNow = useCallback(
+    () => Date.now() + clockOffsetRef.current,
+    []
+  );
+
+  const [currentTrack, setCurrentTrack] = useState<AudioTrackItem>(() =>
+    getLiveStreamPosition(tracks, Date.now()).track
+  );
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolumeState] = useState(0.55);
@@ -41,25 +56,97 @@ export function useMusic(isCelebration = false): UseMusicResult {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const userPausedRef = useRef(false);
   const unlockedRef = useRef(false);
-
-  const safeIndex = trackIndex % tracks.length;
-  const currentTrack = tracks[safeIndex];
-
-  // Reset track index cleanly when switching between ambient & celebration playlists
-  useEffect(() => {
-    setTrackIndex(0);
-  }, [isCelebration]);
+  const pendingSeekSecRef = useRef<number | null>(null);
 
   const getOrCreateAudio = useCallback((): HTMLAudioElement => {
     if (!audioRef.current) {
       const audio = new Audio();
-      audio.preload = "none";
+      audio.preload = "metadata";
       audioRef.current = audio;
     }
     return audioRef.current;
   }, []);
 
-  // Keep volume & mute synchronized on the audio element
+  /**
+   * Aligns the HTMLAudioElement with the global UTC live stream position.
+   * When `shouldPlay` is true, invokes `audio.play()` synchronously for iOS Safari.
+   */
+  const syncToLiveStream = useCallback(
+    (shouldPlay: boolean) => {
+      const live = getLiveStreamPosition(tracks, getCalibratedNow());
+      setCurrentTrack(live.track);
+
+      const audio = getOrCreateAudio();
+      const targetHref = new URL(live.track.src, window.location.origin).href;
+      const trackChanged = audio.src !== targetHref;
+
+      audio.volume = volume;
+      audio.muted = isMuted;
+
+      if (trackChanged) {
+        pendingSeekSecRef.current = live.offsetSec;
+        audio.src = live.track.src;
+      } else if (audio.readyState >= 1) {
+        if (Math.abs(audio.currentTime - live.offsetSec) > 1.2) {
+          audio.currentTime = live.offsetSec;
+        }
+        pendingSeekSecRef.current = null;
+      } else {
+        pendingSeekSecRef.current = live.offsetSec;
+      }
+
+      if (shouldPlay) {
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.then === "function") {
+          playPromise.then(
+            () => {
+              // Ensure seek lands cleanly once playback starts on mobile Safari
+              const fresh = getLiveStreamPosition(tracks, getCalibratedNow());
+              if (
+                audio.readyState >= 1 &&
+                Math.abs(audio.currentTime - fresh.offsetSec) > 1.8
+              ) {
+                audio.currentTime = fresh.offsetSec;
+              }
+              setIsPlaying(true);
+            },
+            () => setIsPlaying(false)
+          );
+        } else {
+          setIsPlaying(true);
+        }
+      }
+    },
+    [getCalibratedNow, getOrCreateAudio, isMuted, tracks, volume]
+  );
+
+  // Preload current live track metadata immediately & keep HUD track title live even when paused/muted
+  useEffect(() => {
+    syncToLiveStream(false);
+    const id = window.setInterval(() => {
+      const live = getLiveStreamPosition(tracks, getCalibratedNow());
+      setCurrentTrack((prev) => (prev.id === live.track.id ? prev : live.track));
+
+      // Keep active listener aligned if tab sleep or buffer drift moved them off the live stream
+      const audio = audioRef.current;
+      if (
+        audio &&
+        unlockedRef.current &&
+        !userPausedRef.current &&
+        !audio.paused &&
+        audio.readyState >= 1
+      ) {
+        const targetHref = new URL(live.track.src, window.location.origin).href;
+        if (audio.src !== targetHref || Math.abs(audio.currentTime - live.offsetSec) > 4) {
+          syncToLiveStream(true);
+        }
+      }
+    }, 2000);
+
+    return () => window.clearInterval(id);
+  }, [getCalibratedNow, syncToLiveStream, tracks]);
+
+  // Apply volume & mute changes smoothly without disturbing stream position
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -67,51 +154,57 @@ export function useMusic(isCelebration = false): UseMusicResult {
     audio.muted = isMuted;
   }, [volume, isMuted]);
 
-  // Load new track src whenever currentTrack changes
+  // Handle metadata load seeking, track ending -> live next track, and tab re-sync
   useEffect(() => {
     const audio = getOrCreateAudio();
-    const absoluteTarget = new URL(currentTrack.src, window.location.origin).href;
-    if (audio.src !== absoluteTarget) {
-      audio.src = currentTrack.src;
-      audio.volume = volume;
-      audio.muted = isMuted;
-      if (unlockedRef.current && !userPausedRef.current) {
-        void audio.play().then(
-          () => setIsPlaying(true),
-          () => setIsPlaying(false)
-        );
-      }
-    }
-  }, [currentTrack.src, getOrCreateAudio, isMuted, volume]);
 
-  // Auto-advance to the next track when a song ends (unless paused by visitor)
-  useEffect(() => {
-    const audio = getOrCreateAudio();
+    const handleLoadedMetadata = () => {
+      const live = getLiveStreamPosition(tracks, getCalibratedNow());
+      const seekTo = pendingSeekSecRef.current ?? live.offsetSec;
+      pendingSeekSecRef.current = null;
+      if (Number.isFinite(seekTo) && seekTo > 0 && seekTo < audio.duration) {
+        audio.currentTime = seekTo;
+      }
+    };
+
     const handleEnded = () => {
       if (!userPausedRef.current) {
-        setTrackIndex((prev) => (prev + 1) % tracks.length);
+        syncToLiveStream(true);
       } else {
         setIsPlaying(false);
       }
     };
+
     const handlePause = () => {
-      if (audio.ended) return;
-      setIsPlaying(false);
+      if (!audio.ended) {
+        setIsPlaying(false);
+      }
     };
+
     const handlePlay = () => {
       setIsPlaying(true);
     };
 
+    const handleVisibility = () => {
+      if (!document.hidden && unlockedRef.current && !userPausedRef.current) {
+        syncToLiveStream(true);
+      }
+    };
+
+    audio.addEventListener("loadedmetadata", handleLoadedMetadata);
     audio.addEventListener("ended", handleEnded);
     audio.addEventListener("pause", handlePause);
     audio.addEventListener("play", handlePlay);
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
+      audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
       audio.removeEventListener("ended", handleEnded);
       audio.removeEventListener("pause", handlePause);
       audio.removeEventListener("play", handlePlay);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [getOrCreateAudio, tracks.length]);
+  }, [getCalibratedNow, getOrCreateAudio, syncToLiveStream, tracks]);
 
   useEffect(() => {
     return () => {
@@ -119,31 +212,12 @@ export function useMusic(isCelebration = false): UseMusicResult {
     };
   }, []);
 
-  /**
-   * Must be invoked synchronously inside the "Enter the Wonderland" click handler
-   * so iOS Safari and mobile browsers allow audio playback without blocking.
-   */
+  /** Synchronous iOS/Safari unlock inside "Enter the Wonderland" click handler. */
   const unlockAndPlay = useCallback(() => {
     unlockedRef.current = true;
     userPausedRef.current = false;
-    const audio = getOrCreateAudio();
-    const targetHref = new URL(currentTrack.src, window.location.origin).href;
-    if (audio.src !== targetHref) {
-      audio.src = currentTrack.src;
-    }
-    audio.volume = volume;
-    audio.muted = isMuted;
-
-    const playPromise = audio.play();
-    if (playPromise && typeof playPromise.then === "function") {
-      playPromise.then(
-        () => setIsPlaying(true),
-        () => setIsPlaying(false)
-      );
-    } else {
-      setIsPlaying(true);
-    }
-  }, [currentTrack.src, getOrCreateAudio, isMuted, volume]);
+    syncToLiveStream(true);
+  }, [syncToLiveStream]);
 
   const togglePlay = useCallback(() => {
     const audio = getOrCreateAudio();
@@ -154,61 +228,28 @@ export function useMusic(isCelebration = false): UseMusicResult {
     } else {
       unlockedRef.current = true;
       userPausedRef.current = false;
-      const targetHref = new URL(currentTrack.src, window.location.origin).href;
-      if (audio.src !== targetHref) {
-        audio.src = currentTrack.src;
-      }
-      audio.volume = volume;
-      audio.muted = isMuted;
-      void audio.play().then(
-        () => setIsPlaying(true),
-        () => setIsPlaying(false)
-      );
+      // Re-join the live global radio stream at the current UTC position
+      syncToLiveStream(true);
     }
-  }, [currentTrack.src, getOrCreateAudio, isMuted, isPlaying, volume]);
+  }, [getOrCreateAudio, isPlaying, syncToLiveStream]);
 
   const toggleMute = useCallback(() => {
     setIsMuted((prev) => !prev);
   }, []);
 
-  const setVolume = useCallback((value: number) => {
-    const clamped = Math.max(0, Math.min(1, value));
-    setVolumeState(clamped);
-    if (clamped > 0 && isMuted) {
-      setIsMuted(false);
-    }
-  }, [isMuted]);
-
-  const nextTrack = useCallback(() => {
-    setTrackIndex((prev) => (prev + 1) % tracks.length);
-  }, [tracks.length]);
-
-  const prevTrack = useCallback(() => {
-    setTrackIndex((prev) => (prev - 1 + tracks.length) % tracks.length);
-  }, [tracks.length]);
-
-  const selectTrack = useCallback(
-    (index: number) => {
-      const normalized = ((index % tracks.length) + tracks.length) % tracks.length;
-      unlockedRef.current = true;
-      userPausedRef.current = false;
-      setTrackIndex(normalized);
-      const audio = getOrCreateAudio();
-      audio.src = tracks[normalized].src;
-      audio.volume = volume;
-      audio.muted = isMuted;
-      void audio.play().then(
-        () => setIsPlaying(true),
-        () => setIsPlaying(false)
-      );
+  const setVolume = useCallback(
+    (value: number) => {
+      const clamped = Math.max(0, Math.min(1, value));
+      setVolumeState(clamped);
+      if (clamped > 0 && isMuted) {
+        setIsMuted(false);
+      }
     },
-    [getOrCreateAudio, isMuted, tracks, volume]
+    [isMuted]
   );
 
   return {
-    tracks,
     currentTrack,
-    trackIndex: safeIndex,
     isPlaying,
     isMuted,
     volume,
@@ -216,8 +257,5 @@ export function useMusic(isCelebration = false): UseMusicResult {
     togglePlay,
     toggleMute,
     setVolume,
-    nextTrack,
-    prevTrack,
-    selectTrack,
   };
 }

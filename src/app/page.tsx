@@ -47,7 +47,7 @@ export default function HomePage() {
     world?.serverTimeMs ?? null,
     world?.celebrationTimestampMs
   );
-  const music = useMusic(isCelebration);
+  const music = useMusic(isCelebration, world?.serverTimeMs ?? null);
 
   useEffect(() => {
     let active = true;
@@ -236,7 +236,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <MusicControls music={music} />
+        <MusicControls music={music} environmentalState={evaluation.state} />
       </footer>
     </main>
   );
