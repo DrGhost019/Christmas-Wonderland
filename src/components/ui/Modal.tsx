@@ -45,7 +45,7 @@ export function Modal({ open, onClose, ariaLabelledBy, children }: ModalProps) {
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg"
+            className="max-h-[92dvh] w-full max-w-lg overflow-y-auto py-2"
           >
             {children}
           </motion.div>
