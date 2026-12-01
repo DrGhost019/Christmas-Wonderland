@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AMBIENT_TRACKS,
   CELEBRATION_TRACKS,
+  LIVE_STREAM_EPOCH_MS,
   getLiveStreamPosition,
   type AudioTrackItem,
 } from "@/lib/constants/audioTracks";
+import { EVENT_SCHEDULE_UTC } from "@/lib/constants/eventSchedule";
 
 export interface UseMusicResult {
   currentTrack: AudioTrackItem;
@@ -20,10 +22,12 @@ export interface UseMusicResult {
 }
 
 /**
- * Global synchronized live-stream Christmas music hook.
- * Downloads tracks into seekable Blob URLs so seeking to any live UTC second
- * works instantaneously even when static hosting returns HTTP 200 without 206 ranges.
- * Never restarts playback in a loop while buffering or playing.
+ * Global synchronized live-stream Christmas music hook:
+ * - Plays ambient tracks before Dec 25 and after Dec 26 (through site closing).
+ * - Automatically cuts off ambient playback at exact 2026-12-25 00:00 UTC and
+ *   streams celebration tracks for exactly 24 hours, returning to ambient at
+ *   2026-12-26 00:00 UTC.
+ * - Attempts immediate autoplay on entry and unlocks synchronously on user click.
  */
 export function useMusic(
   isCelebration = false,
@@ -33,6 +37,9 @@ export function useMusic(
     () => (isCelebration ? CELEBRATION_TRACKS : AMBIENT_TRACKS),
     [isCelebration]
   );
+  const streamEpochMs = isCelebration
+    ? EVENT_SCHEDULE_UTC.CELEBRATION_START
+    : LIVE_STREAM_EPOCH_MS;
 
   const clockOffsetRef = useRef(0);
   useEffect(() => {
@@ -47,7 +54,7 @@ export function useMusic(
   );
 
   const [currentTrack, setCurrentTrack] = useState<AudioTrackItem>(() =>
-    getLiveStreamPosition(tracks, Date.now()).track
+    getLiveStreamPosition(tracks, Date.now(), streamEpochMs).track
   );
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -59,6 +66,7 @@ export function useMusic(
   const blobCacheRef = useRef<Map<string, string>>(new Map());
   const inFlightRef = useRef<Map<string, Promise<string>>>(new Map());
   const loadedTrackIdRef = useRef<string | null>(null);
+  const prevCelebrationRef = useRef(isCelebration);
   const volumeRef = useRef(volume);
   const mutedRef = useRef(isMuted);
 
@@ -100,12 +108,12 @@ export function useMusic(
   }, []);
 
   /**
-   * Loads the current live UTC track and seeks cleanly to the live broadcast second.
-   * When `playNow` is true, starts playback immediately on ready/loadedmetadata.
+   * Loads the active live track as a seekable Blob, seeks cleanly to the live UTC
+   * second, and starts playback if `playNow` is true and visitor didn't pause.
    */
   const tuneToLiveStream = useCallback(
     async (playNow: boolean) => {
-      const live = getLiveStreamPosition(tracks, getCalibratedNow());
+      const live = getLiveStreamPosition(tracks, getCalibratedNow(), streamEpochMs);
       setCurrentTrack(live.track);
 
       const audio = getOrCreateAudio();
@@ -113,18 +121,16 @@ export function useMusic(
       audio.muted = mutedRef.current;
 
       const resolvedSrc = await resolveSeekableSrc(live.track);
-      // Recompute fresh live offset right after download completes
-      const freshLive = getLiveStreamPosition(tracks, getCalibratedNow());
+      const freshLive = getLiveStreamPosition(tracks, getCalibratedNow(), streamEpochMs);
       setCurrentTrack(freshLive.track);
 
-      // If track rolled over while fetching, load the new live track
       const finalTrack = freshLive.track;
       const finalSrc =
         finalTrack.id === live.track.id
           ? resolvedSrc
           : await resolveSeekableSrc(finalTrack);
 
-      const targetLive = getLiveStreamPosition(tracks, getCalibratedNow());
+      const targetLive = getLiveStreamPosition(tracks, getCalibratedNow(), streamEpochMs);
       const needNewSrc = loadedTrackIdRef.current !== finalTrack.id || audio.src !== finalSrc;
 
       if (needNewSrc) {
@@ -158,22 +164,60 @@ export function useMusic(
         }
       }
     },
-    [getCalibratedNow, getOrCreateAudio, resolveSeekableSrc, tracks]
+    [getCalibratedNow, getOrCreateAudio, resolveSeekableSrc, streamEpochMs, tracks]
   );
 
-  // Preload current live track & next track quietly while on EnterScreen
+  // Immediately cut over whenever Dec 25 celebration starts OR ends 24 hours later on Dec 26
   useEffect(() => {
-    const live = getLiveStreamPosition(tracks, getCalibratedNow());
+    const modeChanged = prevCelebrationRef.current !== isCelebration;
+    prevCelebrationRef.current = isCelebration;
+
+    if (modeChanged) {
+      const audio = audioRef.current;
+      if (audio) {
+        audio.pause();
+      }
+      loadedTrackIdRef.current = null;
+      const live = getLiveStreamPosition(tracks, getCalibratedNow(), streamEpochMs);
+      setCurrentTrack(live.track);
+
+      if (unlockedRef.current && !userPausedRef.current) {
+        void tuneToLiveStream(true);
+      } else {
+        void resolveSeekableSrc(live.track);
+      }
+    }
+  }, [
+    getCalibratedNow,
+    isCelebration,
+    resolveSeekableSrc,
+    streamEpochMs,
+    tracks,
+    tuneToLiveStream,
+  ]);
+
+  // Preload active live track immediately on mount and attempt autoplay if browser permits
+  useEffect(() => {
+    const live = getLiveStreamPosition(tracks, getCalibratedNow(), streamEpochMs);
     setCurrentTrack(live.track);
-    void resolveSeekableSrc(live.track);
+
+    void resolveSeekableSrc(live.track).then(() => {
+      // If browser permits unprompted autoplay, begin live stream immediately on site arrival
+      if (!unlockedRef.current && !userPausedRef.current) {
+        void tuneToLiveStream(true).then(() => {
+          if (audioRef.current && !audioRef.current.paused) {
+            unlockedRef.current = true;
+          }
+        });
+      }
+    });
 
     const nextIdx = (live.trackIndex + 1) % tracks.length;
     void resolveSeekableSrc(tracks[nextIdx]);
 
     const id = window.setInterval(() => {
-      const current = getLiveStreamPosition(tracks, getCalibratedNow());
+      const current = getLiveStreamPosition(tracks, getCalibratedNow(), streamEpochMs);
       setCurrentTrack((prev) => (prev.id === current.track.id ? prev : current.track));
-      // Prefetch upcoming track 25s before current finishes
       if (current.remainingSec < 25) {
         const upcoming = tracks[(current.trackIndex + 1) % tracks.length];
         void resolveSeekableSrc(upcoming);
@@ -181,7 +225,7 @@ export function useMusic(
     }, 3000);
 
     return () => window.clearInterval(id);
-  }, [getCalibratedNow, resolveSeekableSrc, tracks]);
+  }, [getCalibratedNow, resolveSeekableSrc, streamEpochMs, tracks, tuneToLiveStream]);
 
   // Apply volume & mute changes smoothly without touching playback position
   useEffect(() => {
@@ -215,7 +259,7 @@ export function useMusic(
 
     const handleVisibility = () => {
       if (!document.hidden && unlockedRef.current && !userPausedRef.current) {
-        const live = getLiveStreamPosition(tracks, getCalibratedNow());
+        const live = getLiveStreamPosition(tracks, getCalibratedNow(), streamEpochMs);
         const drift = Math.abs(audio.currentTime - live.offsetSec);
         if (loadedTrackIdRef.current !== live.track.id || drift > 8) {
           void tuneToLiveStream(true);
@@ -234,7 +278,7 @@ export function useMusic(
       audio.removeEventListener("play", handlePlay);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [getCalibratedNow, getOrCreateAudio, tracks, tuneToLiveStream]);
+  }, [getCalibratedNow, getOrCreateAudio, streamEpochMs, tracks, tuneToLiveStream]);
 
   useEffect(() => {
     const cache = blobCacheRef.current;
@@ -249,41 +293,68 @@ export function useMusic(
 
   /**
    * Synchronous iOS/Safari audio unlock inside "Enter the Wonderland" click handler,
-   * followed immediately by live Blob seeking & uninterrupted playback.
+   * starting audio immediately and syncing cleanly to the live stream second.
    */
   const unlockAndPlay = useCallback(() => {
     unlockedRef.current = true;
     userPausedRef.current = false;
 
     const audio = getOrCreateAudio();
-    const live = getLiveStreamPosition(tracks, getCalibratedNow());
+    const live = getLiveStreamPosition(tracks, getCalibratedNow(), streamEpochMs);
     const cached = blobCacheRef.current.get(live.track.id);
 
-    if (cached && audio.src === cached && audio.readyState >= 1) {
-      audio.currentTime = Math.min(live.offsetSec, Math.max(0, (audio.duration || live.track.durationSec) - 0.5));
-      audio.volume = volumeRef.current;
-      audio.muted = mutedRef.current;
-      void audio.play().then(
-        () => setIsPlaying(true),
-        () => setIsPlaying(false)
-      );
+    audio.volume = volumeRef.current;
+    audio.muted = mutedRef.current;
+
+    if (cached) {
+      const startCached = () => {
+        const fresh = getLiveStreamPosition(tracks, getCalibratedNow(), streamEpochMs);
+        const target = Math.min(
+          fresh.offsetSec,
+          Math.max(0, (audio.duration || fresh.track.durationSec) - 0.5)
+        );
+        if (Number.isFinite(target) && audio.readyState >= 1) {
+          audio.currentTime = target;
+        }
+        void audio.play().then(
+          () => setIsPlaying(true),
+          () => setIsPlaying(false)
+        );
+      };
+
+      if (loadedTrackIdRef.current === live.track.id && audio.src === cached && audio.readyState >= 1) {
+        startCached();
+        return;
+      }
+
+      loadedTrackIdRef.current = live.track.id;
+      audio.src = cached;
+      audio.addEventListener("loadedmetadata", startCached, { once: true });
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise.then(
+          () => setIsPlaying(true),
+          () => {}
+        );
+      }
       return;
     }
 
-    // Unlock audio context synchronously on iOS Safari before async Blob resolve if needed
+    // Immediate audible start while Blob downloads in background for exact seeking
     if (!audio.src) {
-      audio.src = cached ?? live.track.src;
-      loadedTrackIdRef.current = cached ? live.track.id : null;
+      audio.src = live.track.src;
+      loadedTrackIdRef.current = null;
     }
-    audio.volume = volumeRef.current;
-    audio.muted = mutedRef.current;
     const unlockPromise = audio.play();
-    if (unlockPromise && typeof unlockPromise.catch === "function") {
-      unlockPromise.catch(() => {});
+    if (unlockPromise && typeof unlockPromise.then === "function") {
+      unlockPromise.then(
+        () => setIsPlaying(true),
+        () => {}
+      );
     }
 
     void tuneToLiveStream(true);
-  }, [getCalibratedNow, getOrCreateAudio, tracks, tuneToLiveStream]);
+  }, [getCalibratedNow, getOrCreateAudio, streamEpochMs, tracks, tuneToLiveStream]);
 
   const togglePlay = useCallback(() => {
     const audio = getOrCreateAudio();

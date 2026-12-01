@@ -105,11 +105,12 @@ export default function HomePage() {
     requestGeolocation,
   } = useDayNight();
 
-  const isCelebration = world?.eventState === "CHRISTMAS_CELEBRATION";
   const countdown = useCountdown(
     world?.serverTimeMs ?? null,
     world?.celebrationTimestampMs
   );
+  const activeEventState = world ? countdown.liveEventState : "PREVIEW";
+  const isCelebration = countdown.liveEventState === "CHRISTMAS_CELEBRATION";
   const music = useMusic(isCelebration, world?.serverTimeMs ?? null);
 
   useEffect(() => {
@@ -223,7 +224,7 @@ export default function HomePage() {
               className="inline-block h-2 w-2 rounded-full bg-emerald-500"
               aria-hidden="true"
             />
-            <span>{world ? world.eventState : "PREVIEW"}</span>
+            <span>{activeEventState}</span>
           </div>
         </div>
       </header>

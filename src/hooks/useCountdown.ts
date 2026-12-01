@@ -1,21 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { EVENT_SCHEDULE_UTC } from "@/lib/constants/eventSchedule";
+import {
+  EVENT_SCHEDULE_UTC,
+  resolveEventState,
+  type EventState,
+} from "@/lib/constants/eventSchedule";
 
 export interface CountdownBreakdown {
   days: number;
   hours: number;
   minutes: number;
   seconds: number;
+  liveEventState: EventState;
   isCelebrationOrLater: boolean;
   isSyncedWithServer: boolean;
 }
 
-function splitDuration(remainingMs: number): Omit<
-  CountdownBreakdown,
-  "isCelebrationOrLater" | "isSyncedWithServer"
-> {
+function splitDuration(remainingMs: number): {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+} {
   const totalSec = Math.max(0, Math.floor(remainingMs / 1000));
   const days = Math.floor(totalSec / 86_400);
   const hours = Math.floor((totalSec % 86_400) / 3_600);
@@ -25,8 +32,9 @@ function splitDuration(remainingMs: number): Omit<
 }
 
 /**
- * Calibrates countdown against server-provided UTC time so every visitor
- * worldwide sees the exact same remaining time regardless of device clock drift.
+ * Calibrates countdown and live global EventState against server-provided UTC time
+ * so Dec 25 celebration (24 hours) and Dec 26 gift opening trigger at the exact
+ * global UTC second without requiring a page reload.
  */
 export function useCountdown(
   serverTimeMs: number | null,
@@ -34,31 +42,34 @@ export function useCountdown(
 ): CountdownBreakdown {
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [isSyncedWithServer, setIsSyncedWithServer] = useState(false);
-  const [remainingMs, setRemainingMs] = useState(() =>
-    Math.max(0, targetTimestampMs - Date.now())
-  );
+  const [calibratedNowMs, setCalibratedNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     if (serverTimeMs !== null) {
-      setClockOffsetMs(serverTimeMs - Date.now());
+      const nextOffset = serverTimeMs - Date.now();
+      setClockOffsetMs(nextOffset);
+      setCalibratedNowMs(Date.now() + nextOffset);
       setIsSyncedWithServer(true);
     }
   }, [serverTimeMs]);
 
   useEffect(() => {
     const update = () => {
-      const calibratedNow = Date.now() + clockOffsetMs;
-      setRemainingMs(Math.max(0, targetTimestampMs - calibratedNow));
+      setCalibratedNowMs(Date.now() + clockOffsetMs);
     };
 
     update();
     const id = window.setInterval(update, 1000);
     return () => window.clearInterval(id);
-  }, [clockOffsetMs, targetTimestampMs]);
+  }, [clockOffsetMs]);
 
+  const remainingMs = Math.max(0, targetTimestampMs - calibratedNowMs);
   const parts = splitDuration(remainingMs);
+  const liveEventState = resolveEventState(calibratedNowMs);
+
   return {
     ...parts,
+    liveEventState,
     isCelebrationOrLater: remainingMs <= 0,
     isSyncedWithServer,
   };

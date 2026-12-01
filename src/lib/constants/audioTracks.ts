@@ -86,10 +86,11 @@ export interface LiveStreamPosition {
  */
 export function getLiveStreamPosition(
   tracks: AudioTrackItem[],
-  nowUtcMs: number
+  nowUtcMs: number,
+  epochMs: number = LIVE_STREAM_EPOCH_MS
 ): LiveStreamPosition {
   const totalDuration = tracks.reduce((sum, t) => sum + t.durationSec, 0);
-  const rawElapsedSec = (nowUtcMs - LIVE_STREAM_EPOCH_MS) / 1000;
+  const rawElapsedSec = (nowUtcMs - epochMs) / 1000;
   const loopCursor =
     ((rawElapsedSec % totalDuration) + totalDuration) % totalDuration;
 
