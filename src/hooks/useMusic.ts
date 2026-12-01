@@ -21,9 +21,9 @@ export interface UseMusicResult {
 
 /**
  * Global synchronized live-stream Christmas music hook.
- * Every visitor hears the exact same track & timestamp based on server-calibrated UTC.
- * Pausing or muting never pauses the underlying global stream: resuming always
- * snaps right back to the live broadcast position.
+ * Downloads tracks into seekable Blob URLs so seeking to any live UTC second
+ * works instantaneously even when static hosting returns HTTP 200 without 206 ranges.
+ * Never restarts playback in a loop while buffering or playing.
  */
 export function useMusic(
   isCelebration = false,
@@ -56,97 +56,134 @@ export function useMusic(
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const userPausedRef = useRef(false);
   const unlockedRef = useRef(false);
-  const pendingSeekSecRef = useRef<number | null>(null);
+  const blobCacheRef = useRef<Map<string, string>>(new Map());
+  const inFlightRef = useRef<Map<string, Promise<string>>>(new Map());
+  const loadedTrackIdRef = useRef<string | null>(null);
+  const volumeRef = useRef(volume);
+  const mutedRef = useRef(isMuted);
+
+  volumeRef.current = volume;
+  mutedRef.current = isMuted;
 
   const getOrCreateAudio = useCallback((): HTMLAudioElement => {
     if (!audioRef.current) {
       const audio = new Audio();
-      audio.preload = "metadata";
+      audio.preload = "auto";
       audioRef.current = audio;
     }
     return audioRef.current;
   }, []);
 
+  /** Fetches an MP3 once and caches a fully seekable local Blob URL. */
+  const resolveSeekableSrc = useCallback(async (track: AudioTrackItem): Promise<string> => {
+    const cached = blobCacheRef.current.get(track.id);
+    if (cached) return cached;
+
+    const existing = inFlightRef.current.get(track.id);
+    if (existing) return existing;
+
+    const promise = fetch(track.src)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        blobCacheRef.current.set(track.id, objectUrl);
+        return objectUrl;
+      })
+      .catch(() => track.src)
+      .finally(() => {
+        inFlightRef.current.delete(track.id);
+      });
+
+    inFlightRef.current.set(track.id, promise);
+    return promise;
+  }, []);
+
   /**
-   * Aligns the HTMLAudioElement with the global UTC live stream position.
-   * When `shouldPlay` is true, invokes `audio.play()` synchronously for iOS Safari.
+   * Loads the current live UTC track and seeks cleanly to the live broadcast second.
+   * When `playNow` is true, starts playback immediately on ready/loadedmetadata.
    */
-  const syncToLiveStream = useCallback(
-    (shouldPlay: boolean) => {
+  const tuneToLiveStream = useCallback(
+    async (playNow: boolean) => {
       const live = getLiveStreamPosition(tracks, getCalibratedNow());
       setCurrentTrack(live.track);
 
       const audio = getOrCreateAudio();
-      const targetHref = new URL(live.track.src, window.location.origin).href;
-      const trackChanged = audio.src !== targetHref;
+      audio.volume = volumeRef.current;
+      audio.muted = mutedRef.current;
 
-      audio.volume = volume;
-      audio.muted = isMuted;
+      const resolvedSrc = await resolveSeekableSrc(live.track);
+      // Recompute fresh live offset right after download completes
+      const freshLive = getLiveStreamPosition(tracks, getCalibratedNow());
+      setCurrentTrack(freshLive.track);
 
-      if (trackChanged) {
-        pendingSeekSecRef.current = live.offsetSec;
-        audio.src = live.track.src;
-      } else if (audio.readyState >= 1) {
-        if (Math.abs(audio.currentTime - live.offsetSec) > 1.2) {
-          audio.currentTime = live.offsetSec;
-        }
-        pendingSeekSecRef.current = null;
-      } else {
-        pendingSeekSecRef.current = live.offsetSec;
+      // If track rolled over while fetching, load the new live track
+      const finalTrack = freshLive.track;
+      const finalSrc =
+        finalTrack.id === live.track.id
+          ? resolvedSrc
+          : await resolveSeekableSrc(finalTrack);
+
+      const targetLive = getLiveStreamPosition(tracks, getCalibratedNow());
+      const needNewSrc = loadedTrackIdRef.current !== finalTrack.id || audio.src !== finalSrc;
+
+      if (needNewSrc) {
+        loadedTrackIdRef.current = finalTrack.id;
+        await new Promise<void>((resolve) => {
+          const onLoaded = () => {
+            audio.removeEventListener("loadedmetadata", onLoaded);
+            resolve();
+          };
+          audio.addEventListener("loadedmetadata", onLoaded);
+          audio.src = finalSrc;
+          audio.load();
+        });
       }
 
-      if (shouldPlay) {
-        const playPromise = audio.play();
-        if (playPromise && typeof playPromise.then === "function") {
-          playPromise.then(
-            () => {
-              // Ensure seek lands cleanly once playback starts on mobile Safari
-              const fresh = getLiveStreamPosition(tracks, getCalibratedNow());
-              if (
-                audio.readyState >= 1 &&
-                Math.abs(audio.currentTime - fresh.offsetSec) > 1.8
-              ) {
-                audio.currentTime = fresh.offsetSec;
-              }
-              setIsPlaying(true);
-            },
-            () => setIsPlaying(false)
-          );
-        } else {
+      const seekTarget = Math.min(
+        Math.max(0, targetLive.offsetSec),
+        Math.max(0, (audio.duration || targetLive.track.durationSec) - 0.5)
+      );
+
+      if (Number.isFinite(seekTarget) && audio.readyState >= 1) {
+        audio.currentTime = seekTarget;
+      }
+
+      if (playNow && !userPausedRef.current) {
+        try {
+          await audio.play();
           setIsPlaying(true);
+        } catch {
+          setIsPlaying(false);
         }
       }
     },
-    [getCalibratedNow, getOrCreateAudio, isMuted, tracks, volume]
+    [getCalibratedNow, getOrCreateAudio, resolveSeekableSrc, tracks]
   );
 
-  // Preload current live track metadata immediately & keep HUD track title live even when paused/muted
+  // Preload current live track & next track quietly while on EnterScreen
   useEffect(() => {
-    syncToLiveStream(false);
-    const id = window.setInterval(() => {
-      const live = getLiveStreamPosition(tracks, getCalibratedNow());
-      setCurrentTrack((prev) => (prev.id === live.track.id ? prev : live.track));
+    const live = getLiveStreamPosition(tracks, getCalibratedNow());
+    setCurrentTrack(live.track);
+    void resolveSeekableSrc(live.track);
 
-      // Keep active listener aligned if tab sleep or buffer drift moved them off the live stream
-      const audio = audioRef.current;
-      if (
-        audio &&
-        unlockedRef.current &&
-        !userPausedRef.current &&
-        !audio.paused &&
-        audio.readyState >= 1
-      ) {
-        const targetHref = new URL(live.track.src, window.location.origin).href;
-        if (audio.src !== targetHref || Math.abs(audio.currentTime - live.offsetSec) > 4) {
-          syncToLiveStream(true);
-        }
+    const nextIdx = (live.trackIndex + 1) % tracks.length;
+    void resolveSeekableSrc(tracks[nextIdx]);
+
+    const id = window.setInterval(() => {
+      const current = getLiveStreamPosition(tracks, getCalibratedNow());
+      setCurrentTrack((prev) => (prev.id === current.track.id ? prev : current.track));
+      // Prefetch upcoming track 25s before current finishes
+      if (current.remainingSec < 25) {
+        const upcoming = tracks[(current.trackIndex + 1) % tracks.length];
+        void resolveSeekableSrc(upcoming);
       }
-    }, 2000);
+    }, 3000);
 
     return () => window.clearInterval(id);
-  }, [getCalibratedNow, syncToLiveStream, tracks]);
+  }, [getCalibratedNow, resolveSeekableSrc, tracks]);
 
-  // Apply volume & mute changes smoothly without disturbing stream position
+  // Apply volume & mute changes smoothly without touching playback position
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -154,22 +191,13 @@ export function useMusic(
     audio.muted = isMuted;
   }, [volume, isMuted]);
 
-  // Handle metadata load seeking, track ending -> live next track, and tab re-sync
+  // Handle track ending -> transition smoothly to next live track, and tab visibility return
   useEffect(() => {
     const audio = getOrCreateAudio();
 
-    const handleLoadedMetadata = () => {
-      const live = getLiveStreamPosition(tracks, getCalibratedNow());
-      const seekTo = pendingSeekSecRef.current ?? live.offsetSec;
-      pendingSeekSecRef.current = null;
-      if (Number.isFinite(seekTo) && seekTo > 0 && seekTo < audio.duration) {
-        audio.currentTime = seekTo;
-      }
-    };
-
     const handleEnded = () => {
-      if (!userPausedRef.current) {
-        syncToLiveStream(true);
+      if (!userPausedRef.current && unlockedRef.current) {
+        void tuneToLiveStream(true);
       } else {
         setIsPlaying(false);
       }
@@ -187,37 +215,75 @@ export function useMusic(
 
     const handleVisibility = () => {
       if (!document.hidden && unlockedRef.current && !userPausedRef.current) {
-        syncToLiveStream(true);
+        const live = getLiveStreamPosition(tracks, getCalibratedNow());
+        const drift = Math.abs(audio.currentTime - live.offsetSec);
+        if (loadedTrackIdRef.current !== live.track.id || drift > 8) {
+          void tuneToLiveStream(true);
+        }
       }
     };
 
-    audio.addEventListener("loadedmetadata", handleLoadedMetadata);
     audio.addEventListener("ended", handleEnded);
     audio.addEventListener("pause", handlePause);
     audio.addEventListener("play", handlePlay);
     document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
-      audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
       audio.removeEventListener("ended", handleEnded);
       audio.removeEventListener("pause", handlePause);
       audio.removeEventListener("play", handlePlay);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [getCalibratedNow, getOrCreateAudio, syncToLiveStream, tracks]);
+  }, [getCalibratedNow, getOrCreateAudio, tracks, tuneToLiveStream]);
 
   useEffect(() => {
+    const cache = blobCacheRef.current;
     return () => {
       audioRef.current?.pause();
+      for (const url of cache.values()) {
+        URL.revokeObjectURL(url);
+      }
+      cache.clear();
     };
   }, []);
 
-  /** Synchronous iOS/Safari unlock inside "Enter the Wonderland" click handler. */
+  /**
+   * Synchronous iOS/Safari audio unlock inside "Enter the Wonderland" click handler,
+   * followed immediately by live Blob seeking & uninterrupted playback.
+   */
   const unlockAndPlay = useCallback(() => {
     unlockedRef.current = true;
     userPausedRef.current = false;
-    syncToLiveStream(true);
-  }, [syncToLiveStream]);
+
+    const audio = getOrCreateAudio();
+    const live = getLiveStreamPosition(tracks, getCalibratedNow());
+    const cached = blobCacheRef.current.get(live.track.id);
+
+    if (cached && audio.src === cached && audio.readyState >= 1) {
+      audio.currentTime = Math.min(live.offsetSec, Math.max(0, (audio.duration || live.track.durationSec) - 0.5));
+      audio.volume = volumeRef.current;
+      audio.muted = mutedRef.current;
+      void audio.play().then(
+        () => setIsPlaying(true),
+        () => setIsPlaying(false)
+      );
+      return;
+    }
+
+    // Unlock audio context synchronously on iOS Safari before async Blob resolve if needed
+    if (!audio.src) {
+      audio.src = cached ?? live.track.src;
+      loadedTrackIdRef.current = cached ? live.track.id : null;
+    }
+    audio.volume = volumeRef.current;
+    audio.muted = mutedRef.current;
+    const unlockPromise = audio.play();
+    if (unlockPromise && typeof unlockPromise.catch === "function") {
+      unlockPromise.catch(() => {});
+    }
+
+    void tuneToLiveStream(true);
+  }, [getCalibratedNow, getOrCreateAudio, tracks, tuneToLiveStream]);
 
   const togglePlay = useCallback(() => {
     const audio = getOrCreateAudio();
@@ -228,10 +294,9 @@ export function useMusic(
     } else {
       unlockedRef.current = true;
       userPausedRef.current = false;
-      // Re-join the live global radio stream at the current UTC position
-      syncToLiveStream(true);
+      void tuneToLiveStream(true);
     }
-  }, [getOrCreateAudio, isPlaying, syncToLiveStream]);
+  }, [getOrCreateAudio, isPlaying, tuneToLiveStream]);
 
   const toggleMute = useCallback(() => {
     setIsMuted((prev) => !prev);

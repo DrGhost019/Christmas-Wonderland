@@ -25,8 +25,8 @@ interface AnimatedDeer {
 const SILHOUETTE_COLOR = 0x071022;
 
 /**
- * Draws a sculpted Victorian sleigh + seated Santa silhouette + gift sack
- * facing right (+X).
+ * Draws a sculpted Victorian sleigh + clean, classic Santa Claus silhouette
+ * with rounded beard, draped cap + pom-pom, gift sack, and warm sleigh lantern.
  */
 function buildOrnateSleighAndSanta(): Graphics {
   const g = new Graphics();
@@ -38,7 +38,7 @@ function buildOrnateSleighAndSanta(): Graphics {
     .bezierCurveTo(12, -5, 4, -5, 5, 1)
     .stroke({ width: 2.8, color: SILHOUETTE_COLOR, cap: "round" });
 
-  // Secondary inner curl & runner struts
+  // Runner struts
   g.moveTo(-62, 7)
     .lineTo(-64, 18)
     .moveTo(-42, 7)
@@ -47,7 +47,7 @@ function buildOrnateSleighAndSanta(): Graphics {
     .lineTo(-18, 18)
     .stroke({ width: 2, color: SILHOUETTE_COLOR });
 
-  // Sculpted sleigh carriage hull with sweeping backrest & front dashboard
+  // Sculpted sleigh carriage hull
   g.moveTo(-74, -14)
     .bezierCurveTo(-78, -22, -66, -24, -60, -14)
     .bezierCurveTo(-54, -4, -34, -2, -22, -4)
@@ -59,27 +59,42 @@ function buildOrnateSleighAndSanta(): Graphics {
     .closePath()
     .fill(SILHOUETTE_COLOR);
 
-  // Overflowing toy sack & gift box corners behind Santa
-  g.ellipse(-54, -16, 11, 10).fill(SILHOUETTE_COLOR);
-  g.roundRect(-64, -26, 9, 9, 1.5).fill(SILHOUETTE_COLOR);
-  g.roundRect(-52, -28, 8, 8, 1.5).fill(SILHOUETTE_COLOR);
+  // Overflowing toy sack & gift corners behind Santa
+  g.ellipse(-53, -15, 11.5, 9.5).fill(SILHOUETTE_COLOR);
+  g.roundRect(-63, -24, 9, 9, 1.5).fill(SILHOUETTE_COLOR);
+  g.roundRect(-51, -26, 8, 8, 1.5).fill(SILHOUETTE_COLOR);
 
-  // Seated Santa Claus silhouette: plump coat, arm holding reins, beard & drooping hat
-  g.ellipse(-30, -14, 10.5, 11).fill(SILHOUETTE_COLOR); // Torso
-  g.circle(-28, -26, 5.5).fill(SILHOUETTE_COLOR); // Head
-  // Lush beard silhouette
-  g.poly([-25, -24, -18, -22, -21, -15, -28, -18]).fill(SILHOUETTE_COLOR);
-  // Santa cap curving backward with pom-pom
-  g.moveTo(-34, -28)
-    .bezierCurveTo(-32, -37, -23, -38, -22, -30)
-    .bezierCurveTo(-28, -32, -36, -30, -39, -24)
+  // Clean classic Santa Claus silhouette seated inside the sleigh:
+  // Cozy fur-collared winter coat torso
+  g.moveTo(-40, -6)
+    .bezierCurveTo(-41, -18, -36, -23, -29, -23)
+    .bezierCurveTo(-22, -23, -19, -17, -20, -6)
     .closePath()
     .fill(SILHOUETTE_COLOR);
-  g.circle(-40, -23, 2.3).fill(SILHOUETTE_COLOR);
-  // Arm extended forward holding reins
-  g.moveTo(-25, -18)
-    .quadraticCurveTo(-15, -21, -8, -18)
+
+  // Head & friendly rounded beard silhouette (no sharp jagged corners)
+  g.circle(-29, -27.5, 5.2).fill(SILHOUETTE_COLOR);
+  g.moveTo(-26, -29)
+    .bezierCurveTo(-21, -27, -20, -21, -24.5, -18.5)
+    .bezierCurveTo(-28, -17, -32, -20, -31.5, -24)
+    .closePath()
+    .fill(SILHOUETTE_COLOR);
+
+  // Classic Santa hat brim + soft drooping tail + round pom-pom
+  g.ellipse(-29.5, -31.5, 6.4, 2.2).fill(SILHOUETTE_COLOR);
+  g.moveTo(-34.5, -32)
+    .bezierCurveTo(-34, -39, -27, -40, -24.5, -33)
+    .bezierCurveTo(-29, -35, -35.5, -33.5, -39.5, -29)
+    .bezierCurveTo(-38, -28, -36, -29.5, -34.5, -32)
+    .closePath()
+    .fill(SILHOUETTE_COLOR);
+  g.circle(-40.5, -28.5, 2.4).fill(SILHOUETTE_COLOR);
+
+  // Sculpted shoulder + gloved arm reaching forward to hold reins
+  g.moveTo(-27, -20)
+    .quadraticCurveTo(-18, -22, -10, -18.5)
     .stroke({ width: 3.4, color: SILHOUETTE_COLOR, cap: "round" });
+  g.circle(-9.5, -18.5, 2.2).fill(SILHOUETTE_COLOR);
 
   // Warm tiny lantern glow on the front bow of the sleigh
   g.circle(6, -13, 4.5).fill({ color: 0xfbbf24, alpha: 0.35 });
@@ -89,13 +104,11 @@ function buildOrnateSleighAndSanta(): Graphics {
 }
 
 /**
- * Draws a single graceful leaping reindeer body (head, arched neck, antlers, torso)
- * without legs so legs can animate smoothly per frame.
+ * Draws a graceful leaping reindeer body (head, arched neck, antlers, torso).
  */
 function buildReindeerBody(scale: number, isLead: boolean): Graphics {
   const g = new Graphics();
 
-  // Arched torso & chest
   g.moveTo(-14 * scale, 1 * scale)
     .bezierCurveTo(-11 * scale, -7 * scale, 2 * scale, -7 * scale, 9 * scale, -3 * scale)
     .bezierCurveTo(13 * scale, 0, 11 * scale, 5 * scale, 5 * scale, 5.5 * scale)
@@ -103,30 +116,26 @@ function buildReindeerBody(scale: number, isLead: boolean): Graphics {
     .closePath()
     .fill(SILHOUETTE_COLOR);
 
-  // Short upright tail
   g.poly([
     -13 * scale, -1 * scale,
     -18 * scale, -5 * scale,
     -15 * scale, 1 * scale,
   ]).fill(SILHOUETTE_COLOR);
 
-  // Graceful neck & sculpted head
   g.moveTo(6 * scale, -2 * scale)
     .bezierCurveTo(9 * scale, -10 * scale, 12 * scale, -14 * scale, 16 * scale, -15 * scale)
-    .lineTo(22 * scale, -13.5 * scale) // Muzzle
+    .lineTo(22 * scale, -13.5 * scale)
     .bezierCurveTo(22.5 * scale, -11 * scale, 20 * scale, -9.5 * scale, 16.5 * scale, -9.5 * scale)
     .bezierCurveTo(14 * scale, -5 * scale, 12 * scale, 1 * scale, 8 * scale, 4 * scale)
     .closePath()
     .fill(SILHOUETTE_COLOR);
 
-  // Pointed ear
   g.poly([
     13.5 * scale, -14.5 * scale,
     11 * scale, -19 * scale,
     15.5 * scale, -16 * scale,
   ]).fill(SILHOUETTE_COLOR);
 
-  // Multi-tine branching antlers
   g.moveTo(15 * scale, -15 * scale)
     .bezierCurveTo(13 * scale, -22 * scale, 10 * scale, -26 * scale, 7 * scale, -28 * scale)
     .moveTo(12.5 * scale, -21 * scale)
@@ -135,7 +144,6 @@ function buildReindeerBody(scale: number, isLead: boolean): Graphics {
     .lineTo(13 * scale, -29 * scale)
     .stroke({ width: 1.5 * scale, color: SILHOUETTE_COLOR, cap: "round" });
 
-  // Soft warm Rudolph nose on the lead reindeer
   if (isLead) {
     g.circle(22.8 * scale, -12.6 * scale, 5.5).fill({ color: 0xef4444, alpha: 0.38 });
     g.circle(22.8 * scale, -12.6 * scale, 2).fill(0xff6b6b);
@@ -149,14 +157,12 @@ function drawReindeerLegs(g: Graphics, scale: number, stride: number): void {
   const frontLift = Math.sin(stride) * 4.5 * scale;
   const hindKick = Math.cos(stride) * 5.5 * scale;
 
-  // Front pair (bent gracefully forward in leap)
   g.moveTo(6.5 * scale, 3 * scale)
     .quadraticCurveTo(12 * scale, 5 * scale + frontLift * 0.4, 15 * scale + frontLift * 0.5, 11 * scale - frontLift * 0.35)
     .moveTo(4.5 * scale, 3.5 * scale)
     .quadraticCurveTo(9 * scale, 7 * scale, 11 * scale - frontLift * 0.4, 13 * scale + frontLift * 0.3)
     .stroke({ width: 2 * scale, color: SILHOUETTE_COLOR, cap: "round" });
 
-  // Hind pair (sweeping back in mid-gallop)
   g.moveTo(-10 * scale, 2 * scale)
     .quadraticCurveTo(-15 * scale, 6 * scale, -20 * scale - hindKick * 0.5, 11 * scale + hindKick * 0.25)
     .moveTo(-8 * scale, 2.5 * scale)
@@ -179,7 +185,6 @@ export function createSantaSleigh(): SantaSleighScene {
   const stardust = new Graphics();
   stardust.blendMode = "add";
 
-  // 4 reindeer in staggered 2.5D depth pairs
   const deerSpecs = [
     { x: 46, y: -4, scale: 0.88, phase: 0, isLead: false },
     { x: 56, y: 2, scale: 0.94, phase: 0.8, isLead: false },
@@ -258,10 +263,8 @@ export function createSantaSleigh(): SantaSleighScene {
 
     root.position.set(x, baseY + arcLift + gentleFloat);
     root.alpha = envState === "TWILIGHT" ? 0.65 : 0.92;
-    // Slight pitch upward on climb, level out on descent
     root.rotation = direction * Math.cos(progress * Math.PI) * -0.055;
 
-    // Animate reindeer gallop & curved reins
     reins.clear();
     for (const d of deerList) {
       const bob = Math.sin(elapsedSec * 7.2 + d.phase) * 2.6;
@@ -272,12 +275,11 @@ export function createSantaSleigh(): SantaSleighScene {
       const harnessX = d.baseX + 8 * d.scale;
       const harnessY = d.baseY + bob - 5 * d.scale;
       reins
-        .moveTo(-8, -18)
-        .quadraticCurveTo((harnessX - 8) * 0.5, -10 + bob * 0.5, harnessX, harnessY)
+        .moveTo(-9, -18.5)
+        .quadraticCurveTo((harnessX - 9) * 0.5, -10 + bob * 0.5, harnessX, harnessY)
         .stroke({ width: 1, color: SILHOUETTE_COLOR, alpha: 0.65 });
     }
 
-    // Sparkling magic stardust trail
     stardust.clear();
     for (let i = 0; i < 12; i++) {
       const sx = -84 - i * 14;
