@@ -7,6 +7,8 @@ import {
   SNOWMAN_UNCHOSEN_SLOTS,
 } from "@/lib/constants/giftStyles";
 import type { DayNightPalette } from "@/lib/utils/solarTimes";
+import type { LocalEnvironmentalState } from "@/types/world";
+import { createAuroraBorealis } from "./AuroraBorealis";
 import { createChristmasTree } from "./ChristmasTree";
 import {
   createDayNightController,
@@ -18,6 +20,9 @@ import {
   TREE_ANCHOR,
   computeDioramaTransform,
 } from "./isometricSceneLayout";
+import { createSantaSleigh } from "./SantaSleigh";
+import { createShootingStars } from "./ShootingStars";
+import { createSnowfall } from "./Snowfall";
 import { createSnowman } from "./Snowman";
 import { createSnowyLandscape } from "./SnowyLandscape";
 
@@ -25,6 +30,7 @@ export interface ChristmasWorldProps {
   unchosenGifts: DisplayGiftItem[];
   treeGifts: DisplayGiftItem[];
   palette: DayNightPalette;
+  environmentalState: LocalEnvironmentalState;
   sunProgress: number;
   moonProgress: number;
   onSelectGift: (gift: DisplayGiftItem) => void;
@@ -32,12 +38,14 @@ export interface ChristmasWorldProps {
 
 /**
  * Full-viewport 2.5D PixiJS isometric diorama with HiDPI rendering,
- * integrated DayNightController, and unfiltered additive tree + lantern lights.
+ * DayNightController, snowfall, aurora borealis, Santa's sleigh, shooting stars,
+ * snowman blinking/idle animations, hidden-tab pausing, and reduced-motion support.
  */
 export function ChristmasWorld({
   unchosenGifts,
   treeGifts,
   palette,
+  environmentalState,
   sunProgress,
   moonProgress,
   onSelectGift,
@@ -50,12 +58,22 @@ export function ChristmasWorld({
   const onSelectGiftRef = useRef(onSelectGift);
   const unchosenGiftsRef = useRef(unchosenGifts);
   const treeGiftsStateRef = useRef(treeGifts);
-  const visualsRef = useRef({ palette, sunProgress, moonProgress });
+  const visualsRef = useRef({
+    palette,
+    environmentalState,
+    sunProgress,
+    moonProgress,
+  });
 
   onSelectGiftRef.current = onSelectGift;
   unchosenGiftsRef.current = unchosenGifts;
   treeGiftsStateRef.current = treeGifts;
-  visualsRef.current = { palette, sunProgress, moonProgress };
+  visualsRef.current = {
+    palette,
+    environmentalState,
+    sunProgress,
+    moonProgress,
+  };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -63,7 +81,30 @@ export function ChristmasWorld({
 
     let destroyed = false;
     let resizeObserver: ResizeObserver | null = null;
+    let reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motionMedia =
+      typeof window !== "undefined"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+
+    const handleMotionChange = (e: MediaQueryListEvent) => {
+      reducedMotion = e.matches;
+    };
+    motionMedia?.addEventListener("change", handleMotionChange);
+
     const app = new Application();
+
+    const handleVisibilityChange = () => {
+      if (!app.ticker) return;
+      if (document.hidden) {
+        app.ticker.stop();
+      } else {
+        app.ticker.start();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     const setup = async () => {
       const renderResolution = Math.min(window.devicePixelRatio || 1, 2);
@@ -95,10 +136,16 @@ export function ChristmasWorld({
       const snowmanGiftGroup = createGiftBoxes();
       const treeGiftGroup = createGiftBoxes();
 
+      const aurora = createAuroraBorealis();
+      const shootingStars = createShootingStars();
+      const santaSleigh = createSantaSleigh();
+      const initialCompact = (host.clientWidth || window.innerWidth) < 768;
+      const snowfall = createSnowfall(initialCompact, reducedMotion);
+
       snowmanGiftsRef.current = snowmanGiftGroup;
       treeGiftsRef.current = treeGiftGroup;
 
-      // Insert sky decor behind mountains and keep lanternGlowLayer unfiltered above worldLayer
+      // Sky layers sit behind distant mountain ridges
       landscape.container.removeChild(landscape.worldLayer);
       landscape.container.addChild(
         skyDecorContainer,
@@ -111,7 +158,8 @@ export function ChristmasWorld({
         tree.container,
         snowman.container,
         snowmanGiftGroup.container,
-        treeGiftGroup.container
+        treeGiftGroup.container,
+        snowfall.container
       );
       app.stage.addChild(sceneRoot);
 
@@ -130,6 +178,10 @@ export function ChristmasWorld({
         renderResolution,
       });
       dayNightRef.current = dayNight;
+
+      // Insert aurora, shooting stars & Santa sleigh inside skyDecorContainer
+      skyDecorContainer.addChildAt(aurora.container, 0);
+      skyDecorContainer.addChild(shootingStars.container, santaSleigh.container);
 
       dayNight.applyVisuals(
         visualsRef.current.palette,
@@ -165,12 +217,25 @@ export function ChristmasWorld({
       });
       resizeObserver.observe(host);
 
+      if (document.hidden) {
+        app.ticker.stop();
+      }
+
       let elapsed = 0;
       app.ticker.add((ticker) => {
-        elapsed += ticker.deltaMS * 0.001;
-        const starPulse = 1 + Math.sin(elapsed * 2.2) * 0.05;
+        const deltaSec = Math.min(0.1, ticker.deltaMS * 0.001);
+        elapsed += deltaSec;
+        const envState = visualsRef.current.environmentalState;
+
+        const starPulse = reducedMotion ? 1 : 1 + Math.sin(elapsed * 2.2) * 0.05;
         tree.topperStar.scale.set(starPulse);
+
         dayNight.stepAmbientSky(elapsed);
+        aurora.update(deltaSec, elapsed, envState, reducedMotion);
+        shootingStars.update(deltaSec, envState, reducedMotion);
+        santaSleigh.update(deltaSec, elapsed, envState, reducedMotion);
+        snowman.updateIdleAndBlink(elapsed, envState, reducedMotion);
+        snowfall.update(deltaSec, elapsed, reducedMotion);
       });
     };
 
@@ -182,6 +247,8 @@ export function ChristmasWorld({
       treeGiftsRef.current = null;
       dayNightRef.current = null;
       resizeObserver?.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      motionMedia?.removeEventListener("change", handleMotionChange);
       if (app.renderer) {
         app.destroy(true, { children: true });
       }

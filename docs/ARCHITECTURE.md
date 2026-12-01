@@ -712,13 +712,13 @@ Anonymous visitor records and wishes follow a documented post-event retention/pu
 - [x] Adapt countdown sky presentation to the active local environmental state.
 
 ## Phase 4 — Environmental Animations & Audio (Stage 1)
-- [ ] Implement multi-layer snowfall particles with adaptive counts.
-- [ ] Animate flickering Christmas tree lights and glowing topper star.
-- [ ] Animate snowman blinking and idle state.
-- [ ] Add drifting clouds, sun/moon arcs, and twinkling stars.
-- [ ] Implement occasional aurora borealis, Santa's sleigh, and shooting stars.
-- [ ] Implement `EnterScreen` + `MusicControls` with synchronous iOS/Safari audio unlock.
-- [ ] Add hidden-tab pause and `prefers-reduced-motion` support.
+- [x] Implement multi-layer snowfall particles with adaptive counts.
+- [x] Animate flickering Christmas tree lights and glowing topper star.
+- [x] Animate snowman blinking and idle state.
+- [x] Add drifting clouds, sun/moon arcs, and twinkling stars.
+- [x] Implement occasional aurora borealis, Santa's sleigh, and shooting stars.
+- [x] Implement `EnterScreen` + `MusicControls` with synchronous iOS/Safari audio unlock.
+- [x] Add hidden-tab pause and `prefers-reduced-motion` support.
 
 ## Phase 5 — Wish Form & Moderation (Stage 1)
 - [ ] Build parchment-style `WishPaper` modal with Framer Motion.

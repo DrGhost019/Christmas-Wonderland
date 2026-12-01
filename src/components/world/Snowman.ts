@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from "pixi.js";
 import en from "@/locales/en.json";
+import type { LocalEnvironmentalState } from "@/types/world";
 import { SNOWMAN_ANCHOR } from "./isometricSceneLayout";
 
 export interface SnowmanScene {
@@ -8,6 +9,11 @@ export interface SnowmanScene {
   signContainer: Container;
   leftEye: Graphics;
   rightEye: Graphics;
+  updateIdleAndBlink: (
+    elapsedSec: number,
+    envState: LocalEnvironmentalState,
+    reducedMotion: boolean
+  ) => void;
 }
 
 /**
@@ -136,14 +142,16 @@ export function createSnowman(): SnowmanScene {
 
   bodyContainer.addChild(body);
 
-  // Expressive eyes with subtle catchlight
+  // Expressive eyes positioned at their own origin so blink scaling stays centered
   const leftEye = new Graphics();
-  leftEye.circle(-9, -152, 2.9).fill(0x1f2937);
-  leftEye.circle(-9.8, -152.9, 0.9).fill(0xffffff);
+  leftEye.position.set(-9, -152);
+  leftEye.circle(0, 0, 2.9).fill(0x1f2937);
+  leftEye.circle(-0.8, -0.9, 0.9).fill(0xffffff);
 
   const rightEye = new Graphics();
-  rightEye.circle(6, -152, 2.9).fill(0x1f2937);
-  rightEye.circle(5.2, -152.9, 0.9).fill(0xffffff);
+  rightEye.position.set(6, -152);
+  rightEye.circle(0, 0, 2.9).fill(0x1f2937);
+  rightEye.circle(-0.8, -0.9, 0.9).fill(0xffffff);
   bodyContainer.addChild(leftEye, rightEye);
 
   // Compact high-DPI handheld wooden sign gripped in snowman's left hand
@@ -186,5 +194,41 @@ export function createSnowman(): SnowmanScene {
   signContainer.addChild(signBoard, signText, gripHand);
   bodyContainer.addChild(signContainer);
 
-  return { container, bodyContainer, signContainer, leftEye, rightEye };
+  function updateIdleAndBlink(
+    elapsedSec: number,
+    envState: LocalEnvironmentalState,
+    reducedMotion: boolean
+  ): void {
+    if (reducedMotion) {
+      bodyContainer.scale.set(1, 1);
+      bodyContainer.rotation = 0;
+      signContainer.rotation = -0.12;
+      leftEye.scale.y = 1;
+      rightEye.scale.y = 1;
+      return;
+    }
+
+    // Gentle cozy breathing & subtle sway, calmer at night
+    const swaySpeed = envState === "NIGHTTIME" ? 1.1 : 1.55;
+    const swayAmp = envState === "DAYTIME" ? 0.018 : 0.012;
+    bodyContainer.scale.set(1, 1 + Math.sin(elapsedSec * swaySpeed) * 0.012);
+    bodyContainer.rotation = Math.sin(elapsedSec * (swaySpeed * 0.65)) * swayAmp;
+    signContainer.rotation = -0.12 + Math.sin(elapsedSec * 1.4) * 0.025;
+
+    // Periodic natural blink every ~4.2 seconds
+    const blinkPhase = elapsedSec % 4.2;
+    const isBlinking = blinkPhase > 4.04;
+    const eyeScaleY = isBlinking ? 0.14 : 1;
+    leftEye.scale.y = eyeScaleY;
+    rightEye.scale.y = eyeScaleY;
+  }
+
+  return {
+    container,
+    bodyContainer,
+    signContainer,
+    leftEye,
+    rightEye,
+    updateIdleAndBlink,
+  };
 }

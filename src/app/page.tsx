@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { EnterScreen } from "@/components/ui/EnterScreen";
+import { MusicControls } from "@/components/ui/MusicControls";
 import { ChristmasWorld } from "@/components/world/ChristmasWorld";
 import type { DisplayGiftItem } from "@/components/world/GiftBoxes";
 import { StarCountdown } from "@/components/world/StarCountdown";
 import { useCountdown } from "@/hooks/useCountdown";
 import { useDayNight } from "@/hooks/useDayNight";
+import { useMusic } from "@/hooks/useMusic";
 import {
   GIFT_PALETTES,
   buildPreviewShowcaseGifts,
@@ -23,6 +26,7 @@ const SKY_MODE_OPTIONS: Array<{ label: string; value: LocalEnvironmentalState | 
 ];
 
 export default function HomePage() {
+  const [hasEntered, setHasEntered] = useState(false);
   const [world, setWorld] = useState<WorldSummaryResponse | null>(null);
   const [shuffleOffset, setShuffleOffset] = useState(0);
   const [showOwnGiftPreview, setShowOwnGiftPreview] = useState(true);
@@ -38,10 +42,12 @@ export default function HomePage() {
     requestGeolocation,
   } = useDayNight();
 
+  const isCelebration = world?.eventState === "CHRISTMAS_CELEBRATION";
   const countdown = useCountdown(
     world?.serverTimeMs ?? null,
     world?.celebrationTimestampMs
   );
+  const music = useMusic(isCelebration);
 
   useEffect(() => {
     let active = true;
@@ -88,16 +94,25 @@ export default function HomePage() {
     ? GIFT_PALETTES[selectedGift.giftStyle]
     : null;
 
+  const handleEnterWonderland = () => {
+    // Synchronous call inside click event unlocks audio on iOS Safari & mobile
+    music.unlockAndPlay();
+    setHasEntered(true);
+  };
+
   return (
     <main className="relative h-dvh w-screen overflow-hidden bg-[#0c1b3a]">
       <ChristmasWorld
         unchosenGifts={unchosenGifts}
         treeGifts={treeGifts}
         palette={animatedPalette}
+        environmentalState={evaluation.state}
         sunProgress={evaluation.sunProgress}
         moonProgress={evaluation.moonProgress}
         onSelectGift={(gift) => setSelectedGift(gift)}
       />
+
+      <EnterScreen visible={!hasEntered} onEnter={handleEnterWonderland} />
 
       {/* Top responsive HUD + Adaptive Sky Countdown */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2.5 p-3 sm:p-5 md:flex-nowrap">
@@ -112,12 +127,11 @@ export default function HomePage() {
           <StarCountdown
             environmentalState={evaluation.state}
             countdown={countdown}
-            isCelebration={world?.eventState === "CHRISTMAS_CELEBRATION"}
+            isCelebration={isCelebration}
           />
         </div>
 
         <div className="pointer-events-auto order-2 flex flex-wrap items-center justify-end gap-2 md:order-3">
-          {/* Optional geolocation button for exact local sunrise/sunset */}
           <button
             type="button"
             onClick={requestGeolocation}
@@ -146,7 +160,7 @@ export default function HomePage() {
 
       {/* Selected gift feedback pill */}
       {selectedGift && selectedPalette ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-20 flex justify-center px-4 sm:bottom-24">
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-20 flex justify-center px-4 sm:bottom-24">
           <div className="pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl border border-amber-200/30 bg-slate-950/80 px-4 py-3 text-sm text-white shadow-xl backdrop-blur-md">
             <div className="flex-1">
               <p className="font-semibold text-amber-200">
@@ -173,53 +187,56 @@ export default function HomePage() {
         </div>
       ) : null}
 
-      {/* Bottom showcase & Day/Night preview controls */}
-      <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-center gap-2 p-4 sm:p-6">
-        <button
-          type="button"
-          onClick={() => {
-            setSelectedGift(null);
-            setShuffleOffset((prev) => prev + 1);
-          }}
-          className="pointer-events-auto rounded-full border border-white/20 bg-slate-950/70 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition hover:bg-slate-900/90 focus-visible:outline-2 focus-visible:outline-amber-300"
-        >
-          {en.world.shuffleGifts}
-        </button>
+      {/* Bottom showcase, sky preview & music controls */}
+      <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedGift(null);
+              setShuffleOffset((prev) => prev + 1);
+            }}
+            className="pointer-events-auto rounded-full border border-white/20 bg-slate-950/70 px-3.5 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition hover:bg-slate-900/90 focus-visible:outline-2 focus-visible:outline-amber-300"
+          >
+            {en.world.shuffleGifts}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setShowOwnGiftPreview((prev) => !prev)}
-          aria-pressed={showOwnGiftPreview}
-          className="pointer-events-auto rounded-full border border-amber-300/35 bg-amber-950/70 px-4 py-2 text-xs font-semibold text-amber-100 shadow-lg backdrop-blur-md transition hover:bg-amber-900/85 focus-visible:outline-2 focus-visible:outline-amber-300"
-        >
-          {showOwnGiftPreview ? "Hide Your Wish Badge" : "Show Your Wish Badge"}
-        </button>
+          <button
+            type="button"
+            onClick={() => setShowOwnGiftPreview((prev) => !prev)}
+            aria-pressed={showOwnGiftPreview}
+            className="pointer-events-auto rounded-full border border-amber-300/35 bg-amber-950/70 px-3.5 py-2 text-xs font-semibold text-amber-100 shadow-lg backdrop-blur-md transition hover:bg-amber-900/85 focus-visible:outline-2 focus-visible:outline-amber-300"
+          >
+            {showOwnGiftPreview ? "Hide Your Wish Badge" : "Show Your Wish Badge"}
+          </button>
 
-        {/* Live Sky State Tester (Auto = visitor's local time) */}
-        <div
-          className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/15 bg-slate-950/70 p-1 shadow-lg backdrop-blur-md"
-          role="group"
-          aria-label="Sky environment preview"
-        >
-          {SKY_MODE_OPTIONS.map((opt) => {
-            const active = forcedState === opt.value;
-            return (
-              <button
-                key={opt.label}
-                type="button"
-                onClick={() => setForcedState(opt.value)}
-                aria-pressed={active}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                  active
-                    ? "bg-amber-400 text-slate-950"
-                    : "text-slate-200 hover:bg-white/10"
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
+          <div
+            className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/15 bg-slate-950/70 p-1 shadow-lg backdrop-blur-md"
+            role="group"
+            aria-label="Sky environment preview"
+          >
+            {SKY_MODE_OPTIONS.map((opt) => {
+              const active = forcedState === opt.value;
+              return (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => setForcedState(opt.value)}
+                  aria-pressed={active}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                    active
+                      ? "bg-amber-400 text-slate-950"
+                      : "text-slate-200 hover:bg-white/10"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
+
+        <MusicControls music={music} />
       </footer>
     </main>
   );

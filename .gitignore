@@ -21,3 +21,9 @@ next-env.d.ts
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Audio binaries (served via Cloudflare Static Assets, excluded from Git)
+public/audio/**/*.mp3
+public/audio/**/*.wav
+public/audio/**/*.ogg
+public/audio/**/*.m4a
